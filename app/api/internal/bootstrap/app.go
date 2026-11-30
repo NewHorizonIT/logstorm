@@ -8,10 +8,13 @@ import (
 	"net/http"
 	"strconv"
 
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
+	"golang.org/x/time/rate"
 
 	"github.com/logstorm/api/internal/config"
 	"github.com/logstorm/api/internal/database"
@@ -20,6 +23,7 @@ import (
 	"github.com/logstorm/api/internal/modules/auth"
 	"github.com/logstorm/api/internal/modules/project"
 	"github.com/logstorm/api/internal/modules/user"
+	"github.com/logstorm/api/internal/ratelimit"
 )
 
 var Module = fx.Module("bootstrap",
@@ -29,12 +33,15 @@ var Module = fx.Module("bootstrap",
 		provideLoggingConfig,
 		provideDatabaseConfig,
 		provideClickHouseConfig,
+		provideRateLimitConfig,
 		provideLogger,
 		providePostgres,
 		provideClickHouse,
 		providePgPool,
 		provideUserProvider,
 		provideProjectVerifier,
+		provideSDKRequestLimiter,
+		provideSDKEventLimiter,
 		SetupRouter,
 	),
 	fx.Invoke(startServer),
@@ -52,6 +59,60 @@ func provideDatabaseConfig(cfg *config.Config) config.DatabaseConfig {
 
 func provideClickHouseConfig(cfg *config.Config) config.ClickHouseConfig {
 	return cfg.ClickHouse
+}
+
+func provideRateLimitConfig(cfg *config.Config) config.RateLimitConfig {
+	return cfg.RateLimit
+}
+
+// -- Rate limiter providers --------------------------------------------------
+
+// inactiveLimiterTTL is the duration after which an idle per-project limiter
+// entry is evicted from the in-memory store.
+const inactiveLimiterTTL = 10 * time.Minute
+
+func provideSDKRequestLimiter(lc fx.Lifecycle, cfg config.RateLimitConfig) *ratelimit.SDKRequestLimiter {
+	if !cfg.Enabled {
+		return ratelimit.NewSDKRequestLimiter(nil, false)
+	}
+	store := ratelimit.NewInMemoryStore(
+		rate.Limit(cfg.Ingestion.RequestsPerSecond),
+		cfg.Ingestion.RequestBurst,
+		inactiveLimiterTTL,
+	)
+	lc.Append(fx.Hook{
+		OnStart: func(_ctx context.Context) error {
+			store.Start(context.Background())
+			return nil
+		},
+		OnStop: func(_ context.Context) error {
+			store.Stop()
+			return nil
+		},
+	})
+	return ratelimit.NewSDKRequestLimiter(store, true)
+}
+
+func provideSDKEventLimiter(lc fx.Lifecycle, cfg config.RateLimitConfig) *ratelimit.SDKEventLimiter {
+	if !cfg.Enabled {
+		return ratelimit.NewSDKEventLimiter(nil, false)
+	}
+	store := ratelimit.NewInMemoryStore(
+		rate.Limit(cfg.Ingestion.EventsPerSecond),
+		cfg.Ingestion.EventBurst,
+		inactiveLimiterTTL,
+	)
+	lc.Append(fx.Hook{
+		OnStart: func(_ctx context.Context) error {
+			store.Start(context.Background())
+			return nil
+		},
+		OnStop: func(_ context.Context) error {
+			store.Stop()
+			return nil
+		},
+	})
+	return ratelimit.NewSDKEventLimiter(store, true)
 }
 
 // -- Domain providers -------------------------------------------------------

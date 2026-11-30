@@ -26,5 +26,22 @@ func Validate(cfg *Config) error {
 			cfg.Auth.AccessTokenTTL, cfg.Auth.RefreshTokenTTL)
 	}
 
+	// RateLimit: numeric limits must be positive when rate limiting is enabled
+	if cfg.RateLimit.Enabled {
+		rl := cfg.RateLimit.Ingestion
+		if rl.RequestsPerSecond <= 0 {
+			return fmt.Errorf("config validation failed: rate_limit.ingestion.requests_per_second must be > 0 when rate_limit is enabled")
+		}
+		if rl.RequestBurst <= 0 {
+			return fmt.Errorf("config validation failed: rate_limit.ingestion.request_burst must be > 0 when rate_limit is enabled")
+		}
+		if rl.EventsPerSecond <= 0 {
+			return fmt.Errorf("config validation failed: rate_limit.ingestion.events_per_second must be > 0 when rate_limit is enabled")
+		}
+		if rl.EventBurst <= 0 {
+			return fmt.Errorf("config validation failed: rate_limit.ingestion.event_burst must be > 0 when rate_limit is enabled")
+		}
+	}
+
 	return nil
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/logstorm/api/internal/modules/project"
 	"github.com/logstorm/api/internal/modules/search"
 	"github.com/logstorm/api/internal/modules/user"
+	"github.com/logstorm/api/internal/ratelimit"
 )
 
 func SetupRouter(
@@ -27,6 +28,7 @@ func SetupRouter(
 	projectHandler *project.ProjectHandler,
 	apiKeyHandler *apikey.APIKeyHandler,
 	apiKeyMiddleware apikey.Middleware,
+	sdkRequestLimiter *ratelimit.SDKRequestLimiter,
 	ingestionHandler *ingestion.IngestionHandler,
 	searchHandler *search.SearchHandler,
 	dashboardHandler *dashboard.DashboardHandler,
@@ -61,7 +63,10 @@ func SetupRouter(
 	livetail.RegisterRoutes(protected, livetailHandler)
 
 	// SDK ingestion routes — authenticated by X-API-Key, not JWT
-	sdkGroup := api.Group("", apiKeyMiddleware.ValidateAPIKey)
+	sdkGroup := api.Group("",
+		apiKeyMiddleware.ValidateAPIKey,
+		middleware.RateLimit(sdkRequestLimiter.RateLimiter, apikey.ProjectIDFromContext),
+	)
 	ingestion.RegisterRoutes(sdkGroup, ingestionHandler)
 
 	return router

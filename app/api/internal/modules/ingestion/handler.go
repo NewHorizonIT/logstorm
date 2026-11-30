@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/logstorm/api/internal/logger"
 	"github.com/logstorm/api/internal/modules/apikey"
+	"github.com/logstorm/api/internal/ratelimit"
 	"github.com/logstorm/api/internal/response"
 )
 
@@ -19,11 +21,12 @@ type Publisher interface {
 }
 
 type IngestionHandler struct {
-	publisher Publisher
+	publisher    Publisher
+	eventLimiter *ratelimit.SDKEventLimiter
 }
 
-func NewIngestionHandler(publisher Publisher) *IngestionHandler {
-	return &IngestionHandler{publisher: publisher}
+func NewIngestionHandler(publisher Publisher, eventLimiter *ratelimit.SDKEventLimiter) *IngestionHandler {
+	return &IngestionHandler{publisher: publisher, eventLimiter: eventLimiter}
 }
 
 func (h *IngestionHandler) Ingest(c *gin.Context) {
@@ -36,6 +39,14 @@ func (h *IngestionHandler) Ingest(c *gin.Context) {
 	var input IngestLogInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.BadRequest(c, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	if res := h.eventLimiter.Check(projectID, 1); !res.Allowed {
+		if !res.PermanentlyDenied {
+			c.Header("Retry-After", strconv.Itoa(res.RetryAfterSeconds()))
+		}
+		response.TooManyRequests(c, "EVENT_RATE_LIMIT_EXCEEDED", "event rate limit exceeded")
 		return
 	}
 
@@ -71,6 +82,16 @@ func (h *IngestionHandler) BatchIngest(c *gin.Context) {
 	var input IngestBatchInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.BadRequest(c, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	if res := h.eventLimiter.Check(projectID, len(input.Events)); !res.Allowed {
+		if res.PermanentlyDenied {
+			response.BadRequest(c, "BATCH_TOO_LARGE", "batch size exceeds the maximum allowed burst")
+			return
+		}
+		c.Header("Retry-After", strconv.Itoa(res.RetryAfterSeconds()))
+		response.TooManyRequests(c, "EVENT_RATE_LIMIT_EXCEEDED", "event rate limit exceeded")
 		return
 	}
 

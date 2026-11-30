@@ -12,6 +12,7 @@ type Config struct {
 	Auth       AuthConfig       `mapstructure:"auth" validate:"required"`
 	CORS       CORSConfig       `mapstructure:"cors" validate:"required"`
 	Redpanda   RedpandaConfig   `mapstructure:"redpanda" validate:"required"`
+	RateLimit  RateLimitConfig  `mapstructure:"rate_limit"`
 }
 
 type AppConfig struct {
@@ -95,4 +96,16 @@ type RedpandaConfig struct {
 	GroupID         string   `mapstructure:"group_id" validate:"required"`
 	DLQTopic        string   `mapstructure:"dlq_topic" validate:"required"`
 	LiveTailGroupID string   `mapstructure:"livetail_group_id" validate:"required"`
+}
+
+type RateLimitConfig struct {
+	Enabled   bool                    `mapstructure:"enabled"`
+	Ingestion RateLimitIngestionConfig `mapstructure:"ingestion"`
+}
+
+type RateLimitIngestionConfig struct {
+	RequestsPerSecond float64 `mapstructure:"requests_per_second" validate:"gte=0"`
+	RequestBurst      int     `mapstructure:"request_burst"       validate:"gte=0"`
+	EventsPerSecond   float64 `mapstructure:"events_per_second"   validate:"gte=0"`
+	EventBurst        int     `mapstructure:"event_burst"         validate:"gte=0"`
 }
