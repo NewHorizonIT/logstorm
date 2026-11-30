@@ -1,6 +1,8 @@
 include .env
 .PHONY: up down restart build run test sqlc
 
+CH_MIGRATION_DIR ?= app/api/migrations/clickhouse
+
 up:
 	docker-compose up -d
 
@@ -31,19 +33,18 @@ test:
 
 # Migrations related targets
 migrate-up:
-	@echo "Running migrations up..."
-	migrate \
-	-path $(MIGRATION_DIR) \
-	-database "$(DB_URL)" \
-	up
+	@echo "Running PostgreSQL migrations up..."
+	migrate -path $(MIGRATION_DIR) -database "$(DB_URL)" up
+	@echo "Running ClickHouse migrations up..."
+	migrate -path $(CH_MIGRATION_DIR) -database "$(CH_DB_URL)" up
+	@echo "All migrations applied."
 
 
 migrate-down:
-	@echo "Running migrations down..."
-	migrate \
-	-path $(MIGRATION_DIR) \
-	-database "$(DB_URL)" \
-	down 
+	@echo "Running PostgreSQL migrations down..."
+	migrate -path $(MIGRATION_DIR) -database "$(DB_URL)" down
+	@echo "Running ClickHouse migrations down..."
+	migrate -path $(CH_MIGRATION_DIR) -database "$(CH_DB_URL)" down
 
 
 migrate-create:

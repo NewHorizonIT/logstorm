@@ -8,14 +8,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
 
 	"github.com/logstorm/api/internal/modules/apikey"
 	"github.com/logstorm/api/internal/modules/ingestion"
+	"github.com/logstorm/api/internal/ratelimit"
 )
 
 // --- fake publisher ---
@@ -46,7 +49,7 @@ var fixedProjectID = uuid.MustParse("00000000-0000-0000-0000-000000000001")
 // withAPIKey=true injects a projectID into the context, simulating a valid API key.
 func newHandlerRouter(t *testing.T, pub ingestion.Publisher, withAPIKey bool) *gin.Engine {
 	t.Helper()
-	h := ingestion.NewIngestionHandler(pub)
+	h := ingestion.NewIngestionHandler(pub, ratelimit.NoopSDKEventLimiter())
 	r := gin.New()
 	g := r.Group("/api/v1")
 	if withAPIKey {
@@ -56,6 +59,21 @@ func newHandlerRouter(t *testing.T, pub ingestion.Publisher, withAPIKey bool) *g
 		})
 	}
 	g.POST("/logs", h.Ingest)
+	g.POST("/logs/batch", h.BatchIngest)
+	return r
+}
+
+// newBatchRouterWithLimiter creates a router with a real event limiter for rate limit tests.
+func newBatchRouterWithLimiter(t *testing.T, eventLimiter *ratelimit.SDKEventLimiter) *gin.Engine {
+	t.Helper()
+	h := ingestion.NewIngestionHandler(&fakePublisher{}, eventLimiter)
+	r := gin.New()
+	g := r.Group("/api/v1")
+	g.Use(func(c *gin.Context) {
+		c.Set(apikey.ProjectIDKey, fixedProjectID)
+		c.Next()
+	})
+	g.POST("/logs/batch", h.BatchIngest)
 	return r
 }
 
@@ -172,4 +190,134 @@ func TestIngest_ErrorResponse_HasCodeAndMessage(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "VALIDATION_ERROR", resp["code"])
 	assert.NotEmpty(t, resp["message"])
+}
+
+// --- BatchIngest tests ---
+
+func batchBody(t *testing.T, events []map[string]any) *bytes.Buffer {
+	t.Helper()
+	return jsonBody(t, map[string]any{"events": events})
+}
+
+func validEvent() map[string]any {
+	return map[string]any{"level": "info", "message": "batch event"}
+}
+
+func TestBatchIngest_Success(t *testing.T) {
+	var capturedEvents []*ingestion.LogEvent
+	pub := &fakePublisher{
+		publishBatchFn: func(_ context.Context, events []*ingestion.LogEvent) error {
+			capturedEvents = events
+			return nil
+		},
+	}
+
+	r := newHandlerRouter(t, pub, true)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, []map[string]any{validEvent(), validEvent()}))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusAccepted, w.Code)
+	require.Len(t, capturedEvents, 2)
+
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	data := resp["data"].(map[string]any)
+	assert.Equal(t, float64(2), data["count"])
+}
+
+func TestBatchIngest_MissingAPIKey_Returns401(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, false)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, []map[string]any{validEvent()}))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+func TestBatchIngest_InvalidJSON_Returns400(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, true)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", bytes.NewBufferString(`{invalid}`))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestBatchIngest_EventValidationError_Returns422WithIndex(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, true)
+	w := httptest.NewRecorder()
+	events := []map[string]any{validEvent(), {"level": "bad", "message": "msg"}}
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, events))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Contains(t, resp["message"], "event[1]")
+}
+
+func TestBatchIngest_PublishError_Returns500(t *testing.T) {
+	pub := &fakePublisher{
+		publishBatchFn: func(_ context.Context, _ []*ingestion.LogEvent) error {
+			return errors.New("broker down")
+		},
+	}
+	r := newHandlerRouter(t, pub, true)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, []map[string]any{validEvent()}))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestBatchIngest_EventRateLimit_Returns429(t *testing.T) {
+	// burst=1 so second batch is rate limited
+	store := ratelimit.NewInMemoryStore(rate.Limit(0.001), 1, time.Minute)
+	eventLimiter := &ratelimit.SDKEventLimiter{RateLimiter: ratelimit.NewRateLimiter(store, true)}
+	r := newBatchRouterWithLimiter(t, eventLimiter)
+
+	do := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, []map[string]any{validEvent()}))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	first := do()
+	assert.Equal(t, http.StatusAccepted, first.Code)
+
+	second := do()
+	assert.Equal(t, http.StatusTooManyRequests, second.Code)
+	assert.NotEmpty(t, second.Header().Get("Retry-After"))
+}
+
+func TestBatchIngest_BatchTooLargeForBurst_Returns400(t *testing.T) {
+	// burst=5; sending 10 events exceeds burst permanently
+	store := ratelimit.NewInMemoryStore(rate.Limit(1000), 5, time.Minute)
+	eventLimiter := &ratelimit.SDKEventLimiter{RateLimiter: ratelimit.NewRateLimiter(store, true)}
+	r := newBatchRouterWithLimiter(t, eventLimiter)
+
+	events := make([]map[string]any, 10)
+	for i := range events {
+		events[i] = validEvent()
+	}
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, events))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "BATCH_TOO_LARGE", resp["code"])
 }

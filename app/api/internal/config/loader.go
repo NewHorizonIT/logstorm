@@ -28,6 +28,11 @@ func Load(opts LoaderOptions) (*Config, error) {
 	v.SetDefault("logging.level", "info")
 	v.SetDefault("logging.format", "json")
 	v.SetDefault("logging.output", "stdout")
+	v.SetDefault("rate_limit.enabled", false)
+	v.SetDefault("rate_limit.ingestion.requests_per_second", 100)
+	v.SetDefault("rate_limit.ingestion.request_burst", 200)
+	v.SetDefault("rate_limit.ingestion.events_per_second", 5000)
+	v.SetDefault("rate_limit.ingestion.event_burst", 10000)
 	if err := v.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("error reading config file: %w", err)
 	}

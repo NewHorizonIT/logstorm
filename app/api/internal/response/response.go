@@ -69,6 +69,10 @@ func ServiceUnavailable(c *gin.Context, code, message string) {
 	Error(c, http.StatusServiceUnavailable, code, message)
 }
 
+func TooManyRequests(c *gin.Context, code, message string) {
+	Error(c, http.StatusTooManyRequests, code, message)
+}
+
 // Abort is like Error but calls AbortWithStatusJSON — use inside middleware.
 func Abort(c *gin.Context, status int, code, message string) {
 	c.AbortWithStatusJSON(status, errorBody{Code: code, Message: message})
