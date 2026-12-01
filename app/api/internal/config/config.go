@@ -13,6 +13,7 @@ type Config struct {
 	CORS       CORSConfig       `mapstructure:"cors" validate:"required"`
 	Redpanda   RedpandaConfig   `mapstructure:"redpanda" validate:"required"`
 	RateLimit  RateLimitConfig  `mapstructure:"rate_limit"`
+	Project    ProjectConfig    `mapstructure:"project"`
 }
 
 type AppConfig struct {
@@ -96,6 +97,10 @@ type RedpandaConfig struct {
 	GroupID         string   `mapstructure:"group_id" validate:"required"`
 	DLQTopic        string   `mapstructure:"dlq_topic" validate:"required"`
 	LiveTailGroupID string   `mapstructure:"livetail_group_id" validate:"required"`
+}
+
+type ProjectConfig struct {
+	LogCleanupInterval time.Duration `mapstructure:"log_cleanup_interval"`
 }
 
 type RateLimitConfig struct {

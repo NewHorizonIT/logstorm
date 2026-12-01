@@ -6,5 +6,7 @@ var Module = fx.Module("project",
 	fx.Provide(
 		NewProjectService,
 		NewProjectHandler,
+		NewLogCleanupWorker,
 	),
+	fx.Invoke(StartLogCleanupWorker),
 )

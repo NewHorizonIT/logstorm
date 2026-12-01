@@ -160,6 +160,27 @@ func (h *ProjectHandler) Update(c *gin.Context) {
 	response.OK(c, toProjectResponse(proj))
 }
 
+func (h *ProjectHandler) Delete(c *gin.Context) {
+	ownerID, ok := auth.UserIDFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "MISSING_TOKEN", "authentication required")
+		return
+	}
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		response.BadRequest(c, "INVALID_PROJECT_ID", "project id must be a valid UUID")
+		return
+	}
+
+	if err := h.svc.DeleteProject(c.Request.Context(), id, ownerID); err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	response.NoContent(c)
+}
+
 func (h *ProjectHandler) handleError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrProjectNotFound):

@@ -103,3 +103,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }).json<T>(),
   );
 }
+
+export async function apiRequestNoContent(
+  path: string,
+  options: RequestOptions = {},
+): Promise<void> {
+  const { body, method = "DELETE" } = options;
+  return wrapKyError(() =>
+    api(path, {
+      method,
+      ...(body !== undefined ? { json: body } : {}),
+    }).then(() => undefined),
+  );
+}

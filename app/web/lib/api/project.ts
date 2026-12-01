@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, apiRequestNoContent } from "@/lib/api/client";
 
 export interface ProjectResponse {
   id: string;
@@ -21,4 +21,15 @@ export function createProjectApi(body: { name: string; slug: string }) {
 
 export function getProjectBySlugApi(slug: string) {
   return apiRequest<{ data: ProjectResponse }>(`/projects/slug/${slug}`);
+}
+
+export function updateProjectApi(id: string, body: { name: string; description?: string }) {
+  return apiRequest<{ data: ProjectResponse }>(`/projects/${id}`, {
+    method: "PUT",
+    body,
+  });
+}
+
+export function deleteProjectApi(id: string) {
+  return apiRequestNoContent(`/projects/${id}`);
 }

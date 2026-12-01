@@ -25,3 +25,7 @@ SET name = $3,
     updated_at = NOW()
 WHERE id = $1 AND owner_id = $2
 RETURNING *;
+
+-- name: DeleteProject :execrows
+DELETE FROM projects
+WHERE id = $1 AND owner_id = $2;
