@@ -107,6 +107,10 @@ func (s *ProjectService) UpdateProject(ctx context.Context, ownerID uuid.UUID, i
 	})
 }
 
+func (s *ProjectService) DeleteProject(ctx context.Context, projectID, ownerID uuid.UUID) error {
+	return s.repo.Delete(ctx, projectID, ownerID)
+}
+
 func (s *ProjectService) VerifyProjectOwnership(ctx context.Context, projectID, ownerID uuid.UUID) error {
 	_, err := s.repo.GetByID(ctx, projectID, ownerID)
 	return err

@@ -97,6 +97,20 @@ func (r *PostgresProjectRepository) Update(ctx context.Context, params project.U
 	return toProject(row), nil
 }
 
+func (r *PostgresProjectRepository) Delete(ctx context.Context, id, ownerID uuid.UUID) error {
+	n, err := r.q.DeleteProject(ctx, db.DeleteProjectParams{
+		ID:      pgtype.UUID{Bytes: id, Valid: true},
+		OwnerID: pgtype.UUID{Bytes: ownerID, Valid: true},
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return project.ErrProjectNotFound
+	}
+	return nil
+}
+
 func toProject(row db.Project) *project.Project {
 	p := &project.Project{
 		ID:          uuid.UUID(row.ID.Bytes),

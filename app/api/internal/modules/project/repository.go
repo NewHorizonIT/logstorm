@@ -27,4 +27,5 @@ type ProjectRepository interface {
 	GetByOwnerAndSlug(ctx context.Context, ownerID uuid.UUID, slug string) (*Project, error)
 	ListByOwner(ctx context.Context, ownerID uuid.UUID) ([]*Project, error)
 	Update(ctx context.Context, params UpdateProjectParams) (*Project, error)
+	Delete(ctx context.Context, id, ownerID uuid.UUID) error
 }

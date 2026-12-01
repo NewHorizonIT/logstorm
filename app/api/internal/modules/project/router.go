@@ -9,4 +9,5 @@ func RegisterRoutes(router *gin.RouterGroup, h *ProjectHandler) {
 	g.GET("/slug/:slug", h.GetBySlug)
 	g.GET("/:id", h.Get)
 	g.PUT("/:id", h.Update)
+	g.DELETE("/:id", h.Delete)
 }

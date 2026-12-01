@@ -19,6 +19,7 @@ type fakeProjectRepo struct {
 	getByOwnerAndSlugFn func(ctx context.Context, ownerID uuid.UUID, slug string) (*project.Project, error)
 	listByOwnerFn       func(ctx context.Context, ownerID uuid.UUID) ([]*project.Project, error)
 	updateFn            func(ctx context.Context, params project.UpdateProjectParams) (*project.Project, error)
+	deleteFn            func(ctx context.Context, id, ownerID uuid.UUID) error
 }
 
 func (f *fakeProjectRepo) Create(ctx context.Context, params project.CreateProjectParams) (*project.Project, error) {
@@ -35,6 +36,9 @@ func (f *fakeProjectRepo) ListByOwner(ctx context.Context, ownerID uuid.UUID) ([
 }
 func (f *fakeProjectRepo) Update(ctx context.Context, params project.UpdateProjectParams) (*project.Project, error) {
 	return f.updateFn(ctx, params)
+}
+func (f *fakeProjectRepo) Delete(ctx context.Context, id, ownerID uuid.UUID) error {
+	return f.deleteFn(ctx, id, ownerID)
 }
 
 // --- helpers ---
@@ -324,6 +328,41 @@ func TestVerifyProjectOwnership_NotFound(t *testing.T) {
 	}
 
 	err := newSvc(repo).VerifyProjectOwnership(context.Background(), uuid.New(), uuid.New())
+	assert.ErrorIs(t, err, project.ErrProjectNotFound)
+}
+
+// --- DeleteProject ---
+
+func TestDeleteProject_Success(t *testing.T) {
+	t.Parallel()
+
+	ownerID := uuid.New()
+	projectID := uuid.New()
+	var calledWith [2]uuid.UUID
+	repo := &fakeProjectRepo{
+		deleteFn: func(_ context.Context, id, oID uuid.UUID) error {
+			calledWith = [2]uuid.UUID{id, oID}
+			return nil
+		},
+	}
+
+	err := newSvc(repo).DeleteProject(context.Background(), projectID, ownerID)
+
+	require.NoError(t, err)
+	assert.Equal(t, projectID, calledWith[0])
+	assert.Equal(t, ownerID, calledWith[1])
+}
+
+func TestDeleteProject_NotFound(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeProjectRepo{
+		deleteFn: func(_ context.Context, _, _ uuid.UUID) error {
+			return project.ErrProjectNotFound
+		},
+	}
+
+	err := newSvc(repo).DeleteProject(context.Background(), uuid.New(), uuid.New())
 	assert.ErrorIs(t, err, project.ErrProjectNotFound)
 }
 

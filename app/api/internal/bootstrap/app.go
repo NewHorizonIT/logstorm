@@ -34,6 +34,7 @@ var Module = fx.Module("bootstrap",
 		provideDatabaseConfig,
 		provideClickHouseConfig,
 		provideRateLimitConfig,
+		provideProjectConfig,
 		provideLogger,
 		providePostgres,
 		provideClickHouse,
@@ -63,6 +64,10 @@ func provideClickHouseConfig(cfg *config.Config) config.ClickHouseConfig {
 
 func provideRateLimitConfig(cfg *config.Config) config.RateLimitConfig {
 	return cfg.RateLimit
+}
+
+func provideProjectConfig(cfg *config.Config) config.ProjectConfig {
+	return cfg.Project
 }
 
 // -- Rate limiter providers --------------------------------------------------

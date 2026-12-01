@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -304,4 +305,77 @@ func TestHandler_Update_InvalidUUID(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Contains(t, w.Body.String(), "INVALID_PROJECT_ID")
+}
+
+// --- Delete ---
+
+func TestHandler_Delete_Success(t *testing.T) {
+	t.Parallel()
+
+	r, ownerID, repo := newHandlerRouterWithRepo(t)
+	proj := fixedProj(ownerID)
+	repo.deleteFn = func(_ context.Context, id, oID uuid.UUID) error {
+		assert.Equal(t, proj.ID, id)
+		assert.Equal(t, ownerID, oID)
+		return nil
+	}
+
+	w := do(r, http.MethodDelete, "/api/v1/projects/"+proj.ID.String(), nil)
+
+	assert.Equal(t, http.StatusNoContent, w.Code)
+}
+
+func TestHandler_Delete_NotFound(t *testing.T) {
+	t.Parallel()
+
+	r, _, repo := newHandlerRouterWithRepo(t)
+	repo.deleteFn = func(_ context.Context, _, _ uuid.UUID) error {
+		return project.ErrProjectNotFound
+	}
+
+	w := do(r, http.MethodDelete, "/api/v1/projects/"+uuid.New().String(), nil)
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Body.String(), "PROJECT_NOT_FOUND")
+}
+
+func TestHandler_Delete_InvalidUUID(t *testing.T) {
+	t.Parallel()
+
+	r, _, _ := newHandlerRouterWithRepo(t)
+
+	w := do(r, http.MethodDelete, "/api/v1/projects/not-a-uuid", nil)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "INVALID_PROJECT_ID")
+}
+
+func TestHandler_Delete_Unauthorized(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeProjectRepo{}
+	svc := project.NewProjectService(repo)
+	h := project.NewProjectHandler(svc)
+
+	r := gin.New()
+	project.RegisterRoutes(r.Group("/api/v1"), h)
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+uuid.New().String(), nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+func TestHandler_Delete_InternalError(t *testing.T) {
+	t.Parallel()
+
+	r, _, repo := newHandlerRouterWithRepo(t)
+	repo.deleteFn = func(_ context.Context, _, _ uuid.UUID) error {
+		return errors.New("db connection refused")
+	}
+
+	w := do(r, http.MethodDelete, "/api/v1/projects/"+uuid.New().String(), nil)
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
 }

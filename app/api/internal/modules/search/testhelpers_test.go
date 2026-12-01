@@ -42,3 +42,6 @@ func (f *fakeProjectRepo) ListByOwner(ctx context.Context, ownerID uuid.UUID) ([
 func (f *fakeProjectRepo) Update(ctx context.Context, params project.UpdateProjectParams) (*project.Project, error) {
 	return f.updateFn(ctx, params)
 }
+func (f *fakeProjectRepo) Delete(_ context.Context, _, _ uuid.UUID) error {
+	panic("not implemented")
+}
