@@ -17,19 +17,32 @@ export function useProject(slug: string) {
   });
 
   useEffect(() => {
-    if (!isAuthReady) return;
+    let cancelled = false;
+
+    if (!isAuthReady)
+      return () => {
+        cancelled = true;
+      };
     if (!accessToken) {
-      queueMicrotask(() => setProject({ project: null, isLoading: false, isError: null }));
-      return;
+      queueMicrotask(() => {
+        if (!cancelled) setProject({ project: null, isLoading: false, isError: null });
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     getProjectBySlugApi(slug)
       .then(({ data }) => {
-        setProject({ project: data, isLoading: false, isError: null });
+        if (!cancelled) setProject({ project: data, isLoading: false, isError: null });
       })
       .catch((err: Error) => {
-        setProject({ project: null, isLoading: false, isError: err.message });
+        if (!cancelled) setProject({ project: null, isLoading: false, isError: err.message });
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthReady, accessToken, slug]);
 
   return { project: project.project, loading: project.isLoading, error: project.isError };

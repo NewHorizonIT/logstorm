@@ -14,16 +14,36 @@ export function useApiKeys(projectId: string | null) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!isAuthReady) return;
+    let cancelled = false;
+
+    if (!isAuthReady)
+      return () => {
+        cancelled = true;
+      };
     if (!accessToken) {
-      queueMicrotask(() => setState({ keys: [], isLoading: false, isError: null }));
-      return;
+      queueMicrotask(() => {
+        if (!cancelled) setState({ keys: [], isLoading: false, isError: null });
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    if (!projectId) return;
+    if (!projectId)
+      return () => {
+        cancelled = true;
+      };
 
     getApiKeysApi(projectId)
-      .then(({ data }) => setState({ keys: data, isLoading: false, isError: null }))
-      .catch((err: Error) => setState({ keys: [], isLoading: false, isError: err.message }));
+      .then(({ data }) => {
+        if (!cancelled) setState({ keys: data, isLoading: false, isError: null });
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setState({ keys: [], isLoading: false, isError: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthReady, accessToken, projectId, tick]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);

@@ -39,12 +39,24 @@ export function useLogs(projectId: string | null, query: LogQuery) {
   }, [query.text]);
 
   useEffect(() => {
-    if (!isAuthReady) return;
+    let cancelled = false;
+
+    if (!isAuthReady)
+      return () => {
+        cancelled = true;
+      };
     if (!accessToken) {
-      queueMicrotask(() => setState({ logs: [], total: 0, isLoading: false, isError: null }));
-      return;
+      queueMicrotask(() => {
+        if (!cancelled) setState({ logs: [], total: 0, isLoading: false, isError: null });
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    if (!projectId) return;
+    if (!projectId)
+      return () => {
+        cancelled = true;
+      };
 
     const { from, to } = timeRangeToFromTo(query.timeRange);
     searchLogsApi(projectId, {
@@ -54,12 +66,17 @@ export function useLogs(projectId: string | null, query: LogQuery) {
       from,
       to,
     })
-      .then(({ data }) =>
-        setState({ logs: data.logs ?? [], total: data.total, isLoading: false, isError: null }),
-      )
-      .catch((err: Error) =>
-        setState({ logs: [], total: 0, isLoading: false, isError: err.message }),
-      );
+      .then(({ data }) => {
+        if (!cancelled)
+          setState({ logs: data.logs ?? [], total: data.total, isLoading: false, isError: null });
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setState({ logs: [], total: 0, isLoading: false, isError: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     isAuthReady,
     accessToken,
