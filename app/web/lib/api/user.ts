@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, apiRequestNoContent } from "@/lib/api/client";
 
 export interface UserMeResponse {
   id: string;
@@ -11,4 +11,12 @@ export interface UserMeResponse {
 
 export function getMeApi() {
   return apiRequest<{ data: UserMeResponse }>("/users/me");
+}
+
+export function updateProfileApi(body: { full_name: string }) {
+  return apiRequest<{ data: UserMeResponse }>("/users/me", { method: "PUT", body });
+}
+
+export function changePasswordApi(body: { current_password: string; new_password: string }) {
+  return apiRequestNoContent("/users/me/password", { method: "PUT", body });
 }

@@ -73,7 +73,14 @@ export async function wrapKyError<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof HTTPError) {
       const text = await err.response.text().catch(() => (err as Error).message);
-      throw new ApiError(err.response.status, text);
+      let message = text;
+      try {
+        const json = JSON.parse(text) as { message?: string };
+        if (json.message) message = json.message;
+      } catch {
+        // not JSON — use raw text
+      }
+      throw new ApiError(err.response.status, message);
     }
     throw err;
   }
