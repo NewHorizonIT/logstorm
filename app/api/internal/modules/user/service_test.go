@@ -10,13 +10,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // fakeUserRepository is a hand-written test double for UserRepository.
 type fakeUserRepository struct {
-	createFn     func(ctx context.Context, params CreateUserParams) (*User, error)
-	getByIDFn    func(ctx context.Context, id uuid.UUID) (*User, error)
-	getByEmailFn func(ctx context.Context, email string) (*User, error)
+	createFn          func(ctx context.Context, params CreateUserParams) (*User, error)
+	getByIDFn         func(ctx context.Context, id uuid.UUID) (*User, error)
+	getByEmailFn      func(ctx context.Context, email string) (*User, error)
+	updateProfileFn   func(ctx context.Context, id uuid.UUID, params UpdateProfileParams) (*User, error)
+	updatePasswordFn  func(ctx context.Context, id uuid.UUID, passwordHash string) error
 }
 
 func (f *fakeUserRepository) Create(ctx context.Context, params CreateUserParams) (*User, error) {
@@ -29,6 +32,14 @@ func (f *fakeUserRepository) GetByID(ctx context.Context, id uuid.UUID) (*User, 
 
 func (f *fakeUserRepository) GetByEmail(ctx context.Context, email string) (*User, error) {
 	return f.getByEmailFn(ctx, email)
+}
+
+func (f *fakeUserRepository) UpdateProfile(ctx context.Context, id uuid.UUID, params UpdateProfileParams) (*User, error) {
+	return f.updateProfileFn(ctx, id, params)
+}
+
+func (f *fakeUserRepository) UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	return f.updatePasswordFn(ctx, id, passwordHash)
 }
 
 func fixedUser(email, fullName string) *User {
@@ -216,4 +227,145 @@ func TestCreateUser_FullNameAtMaxLength(t *testing.T) {
 	})
 
 	require.NoError(t, err)
+}
+
+func TestUpdateProfile_Success(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	repo := &fakeUserRepository{
+		updateProfileFn: func(_ context.Context, id uuid.UUID, params UpdateProfileParams) (*User, error) {
+			u := fixedUser("quan@example.com", params.FullName)
+			u.ID = id
+			return u, nil
+		},
+	}
+	svc := NewUserService(repo)
+
+	got, err := svc.UpdateProfile(context.Background(), userID, "New Name")
+
+	require.NoError(t, err)
+	assert.Equal(t, "New Name", got.FullName)
+}
+
+func TestUpdateProfile_TrimsWhitespace(t *testing.T) {
+	t.Parallel()
+
+	var captured UpdateProfileParams
+	repo := &fakeUserRepository{
+		updateProfileFn: func(_ context.Context, _ uuid.UUID, params UpdateProfileParams) (*User, error) {
+			captured = params
+			return fixedUser("quan@example.com", params.FullName), nil
+		},
+	}
+	svc := NewUserService(repo)
+
+	_, err := svc.UpdateProfile(context.Background(), uuid.New(), "  New Name  ")
+
+	require.NoError(t, err)
+	assert.Equal(t, "New Name", captured.FullName)
+}
+
+func TestUpdateProfile_EmptyName(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeUserRepository{}
+	svc := NewUserService(repo)
+
+	_, err := svc.UpdateProfile(context.Background(), uuid.New(), "   ")
+
+	assert.ErrorIs(t, err, ErrValidation)
+}
+
+func TestUpdateProfile_NameTooLong(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeUserRepository{}
+	svc := NewUserService(repo)
+
+	_, err := svc.UpdateProfile(context.Background(), uuid.New(), strings.Repeat("a", 101))
+
+	assert.ErrorIs(t, err, ErrValidation)
+}
+
+func TestChangePassword_Success(t *testing.T) {
+	t.Parallel()
+
+	raw := "oldpass1"
+	hash, err := bcrypt.GenerateFromPassword([]byte(raw), bcrypt.MinCost)
+	require.NoError(t, err)
+
+	userID := uuid.New()
+	u := fixedUser("quan@example.com", "Anh Quan")
+	u.ID = userID
+	u.PasswordHash = string(hash)
+
+	var savedHash string
+	repo := &fakeUserRepository{
+		getByIDFn: func(_ context.Context, _ uuid.UUID) (*User, error) { return u, nil },
+		updatePasswordFn: func(_ context.Context, _ uuid.UUID, h string) error {
+			savedHash = h
+			return nil
+		},
+	}
+	svc := NewUserService(repo)
+
+	err = svc.ChangePassword(context.Background(), userID, raw, "newpass123")
+
+	require.NoError(t, err)
+	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(savedHash), []byte("newpass123")))
+}
+
+func TestChangePassword_WrongCurrentPassword(t *testing.T) {
+	t.Parallel()
+
+	hash, err := bcrypt.GenerateFromPassword([]byte("correct"), bcrypt.MinCost)
+	require.NoError(t, err)
+
+	u := fixedUser("quan@example.com", "Anh Quan")
+	u.PasswordHash = string(hash)
+
+	repo := &fakeUserRepository{
+		getByIDFn: func(_ context.Context, _ uuid.UUID) (*User, error) { return u, nil },
+	}
+	svc := NewUserService(repo)
+
+	err = svc.ChangePassword(context.Background(), uuid.New(), "wrong", "newpass123")
+
+	assert.ErrorIs(t, err, ErrInvalidCredentials)
+}
+
+func TestChangePassword_NewPasswordTooShort(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeUserRepository{}
+	svc := NewUserService(repo)
+
+	err := svc.ChangePassword(context.Background(), uuid.New(), "current", "short")
+
+	assert.ErrorIs(t, err, ErrValidation)
+}
+
+func TestChangePassword_UserNotFound(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeUserRepository{
+		getByIDFn: func(_ context.Context, _ uuid.UUID) (*User, error) { return nil, ErrUserNotFound },
+	}
+	svc := NewUserService(repo)
+
+	err := svc.ChangePassword(context.Background(), uuid.New(), "current", "newpass123")
+
+	assert.ErrorIs(t, err, ErrUserNotFound)
+}
+
+func TestChangePassword_SamePassword(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeUserRepository{}
+	svc := NewUserService(repo)
+
+	err := svc.ChangePassword(context.Background(), uuid.New(), "samepass1", "samepass1")
+
+	assert.ErrorIs(t, err, ErrValidation)
 }

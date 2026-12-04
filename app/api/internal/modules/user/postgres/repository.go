@@ -61,6 +61,34 @@ func (r *PostgresUserRepository) GetByEmail(ctx context.Context, email string) (
 	return toDomainUser(row), nil
 }
 
+func (r *PostgresUserRepository) UpdateProfile(ctx context.Context, id uuid.UUID, params user.UpdateProfileParams) (*user.User, error) {
+	row, err := r.queries.UpdateUserProfile(ctx, db.UpdateUserProfileParams{
+		ID:       pgtype.UUID{Bytes: id, Valid: true},
+		FullName: params.FullName,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, user.ErrUserNotFound
+		}
+		return nil, err
+	}
+	return toDomainUser(row), nil
+}
+
+func (r *PostgresUserRepository) UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	n, err := r.queries.UpdateUserPassword(ctx, db.UpdateUserPasswordParams{
+		ID:           pgtype.UUID{Bytes: id, Valid: true},
+		PasswordHash: passwordHash,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return user.ErrUserNotFound
+	}
+	return nil
+}
+
 func toDomainUser(row db.User) *user.User {
 	u := &user.User{
 		ID:           uuid.UUID(row.ID.Bytes),
