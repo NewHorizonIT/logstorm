@@ -119,6 +119,11 @@ func (h *ProjectHandler) GetBySlug(c *gin.Context) {
 	}
 
 	slug := c.Param("slug")
+	if !slugPattern.MatchString(slug) {
+		response.BadRequest(c, "INVALID_SLUG", "slug must contain only lowercase letters, digits, and hyphens")
+		return
+	}
+
 	proj, err := h.svc.GetProjectBySlug(c.Request.Context(), slug, ownerID)
 	if err != nil {
 		h.handleError(c, err)
