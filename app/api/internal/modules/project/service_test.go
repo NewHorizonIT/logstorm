@@ -153,7 +153,6 @@ func TestCreateProject_InvalidSlug(t *testing.T) {
 	}
 
 	for _, slug := range cases {
-		slug := slug
 		t.Run(slug, func(t *testing.T) {
 			t.Parallel()
 			repo := &fakeProjectRepo{}

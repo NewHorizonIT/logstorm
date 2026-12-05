@@ -44,11 +44,7 @@ func (s *UserService) CreateUser(ctx context.Context, input CreateUserInput) (*U
 		return nil, fmt.Errorf("%w: full name must not exceed 100 characters", ErrValidation)
 	}
 
-	return s.repo.Create(ctx, CreateUserParams{
-		Email:        input.Email,
-		PasswordHash: input.PasswordHash,
-		FullName:     input.FullName,
-	})
+	return s.repo.Create(ctx, CreateUserParams(input))
 }
 
 func (s *UserService) GetByEmail(ctx context.Context, email string) (*User, error) {

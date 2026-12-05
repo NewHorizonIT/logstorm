@@ -13,8 +13,6 @@ func Normalize(cfg *Config) {
 	if !strings.HasPrefix(cfg.Server.BasePath, "/") {
 		cfg.Server.BasePath = "/" + cfg.Server.BasePath
 	}
-	if strings.HasSuffix(cfg.Server.BasePath, "/") {
-		cfg.Server.BasePath = strings.TrimSuffix(cfg.Server.BasePath, "/")
-	}
+	cfg.Server.BasePath = strings.TrimSuffix(cfg.Server.BasePath, "/")
 
 }

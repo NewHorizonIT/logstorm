@@ -1,6 +1,7 @@
 include .env
-.PHONY: up down restart build run test sqlc
+.PHONY: up down restart build run test sqlc lint
 
+MIGRATION_DIR ?= app/api/migrations
 CH_MIGRATION_DIR ?= app/api/migrations/clickhouse
 
 up:
@@ -29,7 +30,7 @@ run: build
 
 test:
 	@echo "Running tests..."
-	cd app/api && go test ./... -v
+	cd app/api && go test -race ./... -v
 
 # Migrations related targets
 migrate-up:
@@ -62,6 +63,9 @@ migrate-version:
 	-path $(MIGRATION_DIR) \
 	-database "$(DB_URL)" \
 	version
+
+lint:
+	@cd app/api && golangci-lint run ./...
 
 run-fe:
 	@echo "Running Frontend..."

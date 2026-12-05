@@ -61,11 +61,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 
-	u, err := h.authSvc.Register(c.Request.Context(), RegisterInput{
-		Email:    req.Email,
-		FullName: req.FullName,
-		Password: req.Password,
-	})
+	u, err := h.authSvc.Register(c.Request.Context(), RegisterInput(req))
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -81,10 +77,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	accessToken, rawRefresh, err := h.authSvc.Login(c.Request.Context(), LoginInput{
-		Email:    req.Email,
-		Password: req.Password,
-	})
+	accessToken, rawRefresh, err := h.authSvc.Login(c.Request.Context(), LoginInput(req))
 	if err != nil {
 		h.handleError(c, err)
 		return
