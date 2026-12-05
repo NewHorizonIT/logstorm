@@ -47,7 +47,7 @@ func newSearchRouterNoAuth(t *testing.T, projRepo *fakeProjectRepo, logRepo *fak
 }
 
 func searchURL(projectID uuid.UUID, query string) string {
-	u := "/api/v1/projects/" + projectID.String() + "/logs"
+	u := "/api/v1/search/" + projectID.String() + "/logs"
 	if query != "" {
 		u += "?" + query
 	}
@@ -137,7 +137,7 @@ func TestSearchHandler_InvalidProjectID_Returns400(t *testing.T) {
 	ownerID := uuid.New()
 	r := newSearchRouter(t, ownerID, &fakeProjectRepo{}, &fakeLogRepo{})
 
-	w := doGet(r, "/api/v1/projects/not-a-uuid/logs")
+	w := doGet(r, "/api/v1/search/not-a-uuid/logs")
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Contains(t, w.Body.String(), "INVALID_PROJECT_ID")
