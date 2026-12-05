@@ -99,6 +99,7 @@ func (p *LogProcessor) flush(ctx context.Context, batch []*LogEvent) {
 		p.sendBatchToDLQ(ctx, batch)
 		return
 	}
+	defer b.Close()
 
 	for _, event := range batch {
 		if err := b.Append(

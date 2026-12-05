@@ -55,8 +55,8 @@ func TestDashboardService_Success(t *testing.T) {
 	got, err := newSvc(repo, projRepo).GetStats(context.Background(), ownerID, projectID, from, now)
 
 	require.NoError(t, err)
-	assert.Equal(t, int64(10), got.TotalLogs)
-	assert.Equal(t, int64(2), got.ErrorCount)
+	assert.Equal(t, uint64(10), got.TotalLogs)
+	assert.Equal(t, uint64(2), got.ErrorCount)
 }
 
 func TestDashboardService_ForbiddenProject(t *testing.T) {

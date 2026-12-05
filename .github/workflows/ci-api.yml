@@ -1,0 +1,44 @@
+name: CI — API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/api/**"
+      - ".github/workflows/ci-api.yml"
+  pull_request:
+    paths:
+      - "app/api/**"
+      - ".github/workflows/ci-api.yml"
+
+defaults:
+  run:
+    working-directory: app/api
+
+jobs:
+  ci:
+    name: Build, Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: app/api/go.sum
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.12.2
+          working-directory: app/api
+
+      - name: Test (race)
+        run: go test -race -v -timeout 120s ./...

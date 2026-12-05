@@ -1,3 +1,7 @@
-# pre-push
 #!/usr/bin/env sh
+
 npm run typecheck:web
+
+if git diff origin/HEAD...HEAD --name-only | grep -q "^app/api/"; then
+  cd app/api && go build ./... && golangci-lint run ./...
+fi

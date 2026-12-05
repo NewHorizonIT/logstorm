@@ -55,12 +55,7 @@ func (h *ProjectHandler) Create(c *gin.Context) {
 		return
 	}
 
-	proj, err := h.svc.CreateProject(c.Request.Context(), ownerID, CreateProjectInput{
-		Name:        req.Name,
-		Slug:        req.Slug,
-		Description: req.Description,
-		Environment: req.Environment,
-	})
+	proj, err := h.svc.CreateProject(c.Request.Context(), ownerID, CreateProjectInput(req))
 	if err != nil {
 		h.handleError(c, err)
 		return
