@@ -19,6 +19,7 @@ import (
 	"github.com/logstorm/api/internal/config"
 	"github.com/logstorm/api/internal/database"
 	"github.com/logstorm/api/internal/logger"
+	"github.com/logstorm/api/internal/migration"
 	"github.com/logstorm/api/internal/modules/apikey"
 	"github.com/logstorm/api/internal/modules/auth"
 	"github.com/logstorm/api/internal/modules/project"
@@ -28,6 +29,7 @@ import (
 
 var Module = fx.Module("bootstrap",
 	fx.Supply(config.LoaderOptions{ConfigFile: "configs/config.yaml"}),
+	fx.Invoke(runMigrations),
 	fx.Provide(
 		config.Load,
 		provideLoggingConfig,
@@ -47,6 +49,12 @@ var Module = fx.Module("bootstrap",
 	),
 	fx.Invoke(startServer),
 )
+
+// -- Migration ---------------------------------------------------------------
+
+func runMigrations(_ *database.Postgres, _ database.ClickHouseClient, cfg *config.Config) error {
+	return migration.Run(cfg.Database, cfg.ClickHouse)
+}
 
 // -- Config extractors -------------------------------------------------------
 
