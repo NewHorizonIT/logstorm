@@ -33,8 +33,14 @@ func SetupRouter(
 	searchHandler *search.SearchHandler,
 	dashboardHandler *dashboard.DashboardHandler,
 	livetailHandler *livetail.Handler,
-) *gin.Engine {
+	loginLimiter *ratelimit.AuthLoginLimiter,
+	registerLimiter *ratelimit.AuthRegisterLimiter,
+) (*gin.Engine, error) {
 	router := gin.New()
+
+	if err := router.SetTrustedProxies(cfg.Server.TrustedProxies); err != nil {
+		return nil, err
+	}
 
 	// CORS at engine level so preflight OPTIONS requests are handled before route matching
 	router.Use(middleware.CORS(cfg.CORS))
@@ -52,7 +58,12 @@ func SetupRouter(
 	health.RegisterRoutes(api)
 
 	authGroup := api.Group("")
-	auth.RegisterRoutes(authGroup, authHandler)
+	auth.RegisterRoutes(
+		authGroup,
+		authHandler,
+		middleware.RateLimit(loginLimiter.RateLimiter, middleware.IPFromContext, *log.Zerolog),
+		middleware.RateLimit(registerLimiter.RateLimiter, middleware.IPFromContext, *log.Zerolog),
+	)
 
 	protected := api.Group("", authMiddleware.Authenticate)
 	user.RegisterRoutes(protected, userHandler)
@@ -69,5 +80,5 @@ func SetupRouter(
 	)
 	ingestion.RegisterRoutes(sdkGroup, ingestionHandler)
 
-	return router
+	return router, nil
 }

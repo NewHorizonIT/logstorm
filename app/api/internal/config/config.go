@@ -23,10 +23,11 @@ type AppConfig struct {
 }
 
 type ServerConfig struct {
-	Protocol string `mapstructure:"protocol" validate:"required,oneof=http https"`
-	Host     string `mapstructure:"host" validate:"required"`
-	Port     int    `mapstructure:"port" validate:"required,min=1,max=65535"`
-	BasePath string `mapstructure:"base_path" validate:"required,startswith=/"`
+	Protocol       string   `mapstructure:"protocol"        validate:"required,oneof=http https"`
+	Host           string   `mapstructure:"host"            validate:"required"`
+	Port           int      `mapstructure:"port"            validate:"required,min=1,max=65535"`
+	BasePath       string   `mapstructure:"base_path"       validate:"required,startswith=/"`
+	TrustedProxies []string `mapstructure:"trusted_proxies"`
 }
 
 type DatabaseConfig struct {
@@ -106,6 +107,7 @@ type ProjectConfig struct {
 type RateLimitConfig struct {
 	Enabled   bool                    `mapstructure:"enabled"`
 	Ingestion RateLimitIngestionConfig `mapstructure:"ingestion"`
+	Auth      RateLimitAuthConfig      `mapstructure:"auth"`
 }
 
 type RateLimitIngestionConfig struct {
@@ -113,4 +115,11 @@ type RateLimitIngestionConfig struct {
 	RequestBurst      int     `mapstructure:"request_burst"       validate:"gte=0"`
 	EventsPerSecond   float64 `mapstructure:"events_per_second"   validate:"gte=0"`
 	EventBurst        int     `mapstructure:"event_burst"         validate:"gte=0"`
+}
+
+type RateLimitAuthConfig struct {
+	LoginRequestsPerMinute    int `mapstructure:"login_requests_per_minute"    validate:"gte=0"`
+	LoginBurst                int `mapstructure:"login_burst"                  validate:"gte=0"`
+	RegisterRequestsPerMinute int `mapstructure:"register_requests_per_minute" validate:"gte=0"`
+	RegisterBurst             int `mapstructure:"register_burst"               validate:"gte=0"`
 }

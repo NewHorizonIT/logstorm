@@ -36,3 +36,15 @@ func NewSDKEventLimiter(store LimiterStore, enabled bool) *SDKEventLimiter {
 func NoopSDKEventLimiter() *SDKEventLimiter {
 	return &SDKEventLimiter{RateLimiter: &RateLimiter{}}
 }
+
+type AuthLoginLimiter struct{ *RateLimiter }
+
+type AuthRegisterLimiter struct{ *RateLimiter }
+
+func NewAuthLoginLimiter(store LimiterStore, enabled bool) *AuthLoginLimiter {
+	return &AuthLoginLimiter{RateLimiter: NewRateLimiter(store, enabled)}
+}
+
+func NewAuthRegisterLimiter(store LimiterStore, enabled bool) *AuthRegisterLimiter {
+	return &AuthRegisterLimiter{RateLimiter: NewRateLimiter(store, enabled)}
+}
