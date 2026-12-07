@@ -45,6 +45,8 @@ var Module = fx.Module("bootstrap",
 		provideProjectVerifier,
 		provideSDKRequestLimiter,
 		provideSDKEventLimiter,
+		provideAuthLoginLimiter,
+		provideAuthRegisterLimiter,
 		SetupRouter,
 	),
 	fx.Invoke(startServer),
@@ -126,6 +128,50 @@ func provideSDKEventLimiter(lc fx.Lifecycle, cfg config.RateLimitConfig) *rateli
 		},
 	})
 	return ratelimit.NewSDKEventLimiter(store, true)
+}
+
+func provideAuthLoginLimiter(lc fx.Lifecycle, cfg config.RateLimitConfig) *ratelimit.AuthLoginLimiter {
+	if !cfg.Enabled || cfg.Auth.LoginRequestsPerMinute == 0 {
+		return ratelimit.NewAuthLoginLimiter(nil, false)
+	}
+	store := ratelimit.NewInMemoryStore(
+		rate.Limit(float64(cfg.Auth.LoginRequestsPerMinute)/60.0),
+		cfg.Auth.LoginBurst,
+		inactiveLimiterTTL,
+	)
+	lc.Append(fx.Hook{
+		OnStart: func(_ context.Context) error {
+			store.Start(context.Background())
+			return nil
+		},
+		OnStop: func(_ context.Context) error {
+			store.Stop()
+			return nil
+		},
+	})
+	return ratelimit.NewAuthLoginLimiter(store, true)
+}
+
+func provideAuthRegisterLimiter(lc fx.Lifecycle, cfg config.RateLimitConfig) *ratelimit.AuthRegisterLimiter {
+	if !cfg.Enabled || cfg.Auth.RegisterRequestsPerMinute == 0 {
+		return ratelimit.NewAuthRegisterLimiter(nil, false)
+	}
+	store := ratelimit.NewInMemoryStore(
+		rate.Limit(float64(cfg.Auth.RegisterRequestsPerMinute)/60.0),
+		cfg.Auth.RegisterBurst,
+		inactiveLimiterTTL,
+	)
+	lc.Append(fx.Hook{
+		OnStart: func(_ context.Context) error {
+			store.Start(context.Background())
+			return nil
+		},
+		OnStop: func(_ context.Context) error {
+			store.Stop()
+			return nil
+		},
+	})
+	return ratelimit.NewAuthRegisterLimiter(store, true)
 }
 
 // -- Domain providers -------------------------------------------------------

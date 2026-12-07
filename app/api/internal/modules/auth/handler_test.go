@@ -12,8 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/logstorm/api/internal/config"
+	"github.com/logstorm/api/internal/middleware"
 	"github.com/logstorm/api/internal/modules/auth"
 	"github.com/logstorm/api/internal/modules/user"
+	"github.com/logstorm/api/internal/ratelimit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,8 +40,9 @@ func newHandlerRouter(t *testing.T) (*gin.Engine, *fakeUserProvider, *fakeAuthRe
 	cfg := &config.Config{App: config.AppConfig{Environment: "development"}}
 	handler := auth.NewAuthHandler(authSvc, tokenSvc, cfg)
 
+	noop := func(c *gin.Context) { c.Next() }
 	r := gin.New()
-	auth.RegisterRoutes(r.Group("/api/v1"), handler)
+	auth.RegisterRoutes(r.Group("/api/v1"), handler, noop, noop)
 	return r, userProv, authRepo
 }
 
@@ -57,6 +60,88 @@ func findCookie(w *httptest.ResponseRecorder, name string) *http.Cookie {
 		}
 	}
 	return nil
+}
+
+func newHandlerRouterWithLimiters(t *testing.T, loginLimiter *ratelimit.AuthLoginLimiter, registerLimiter *ratelimit.AuthRegisterLimiter) *gin.Engine {
+	t.Helper()
+	userProv := &fakeUserProvider{
+		createUserFn: func(_ context.Context, _ user.CreateUserInput) (*user.User, error) {
+			return nil, user.ErrUserEmailAlreadyExists
+		},
+		getByEmailFn: func(_ context.Context, _ string) (*user.User, error) {
+			return nil, user.ErrUserNotFound
+		},
+	}
+	authRepo := &fakeAuthRepo{}
+	tokenSvc := auth.NewTokenService(config.AuthConfig{
+		JWTSecret:       "test-secret-key-minimum-32-chars!!",
+		AccessTokenTTL:  15 * time.Minute,
+		RefreshTokenTTL: 7 * 24 * time.Hour,
+	})
+	authSvc := auth.NewAuthService(userProv, authRepo, tokenSvc)
+	cfg := &config.Config{App: config.AppConfig{Environment: "development"}}
+	handler := auth.NewAuthHandler(authSvc, tokenSvc, cfg)
+
+	r := gin.New()
+	auth.RegisterRoutes(
+		r.Group("/api/v1"),
+		handler,
+		middleware.RateLimit(loginLimiter.RateLimiter, middleware.IPFromContext),
+		middleware.RateLimit(registerLimiter.RateLimiter, middleware.IPFromContext),
+	)
+	return r
+}
+
+// --- Rate limit ---
+
+func TestRateLimit_Login_Returns429AfterBurst(t *testing.T) {
+	store := ratelimit.NewInMemoryStore(0.001, 1, time.Minute)
+	loginLimiter := ratelimit.NewAuthLoginLimiter(store, true)
+	noop := ratelimit.NewAuthRegisterLimiter(nil, false)
+	r := newHandlerRouterWithLimiters(t, loginLimiter, noop)
+
+	do := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", jsonBody(t, map[string]string{
+			"email": "x@example.com", "password": "x",
+		}))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "10.0.0.1:1234"
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	first := do()
+	require.NotEqual(t, http.StatusTooManyRequests, first.Code, "first request should not be rate limited")
+
+	second := do()
+	assert.Equal(t, http.StatusTooManyRequests, second.Code)
+	assert.NotEmpty(t, second.Header().Get("Retry-After"))
+}
+
+func TestRateLimit_Register_Returns429AfterBurst(t *testing.T) {
+	store := ratelimit.NewInMemoryStore(0.001, 1, time.Minute)
+	registerLimiter := ratelimit.NewAuthRegisterLimiter(store, true)
+	noop := ratelimit.NewAuthLoginLimiter(nil, false)
+	r := newHandlerRouterWithLimiters(t, noop, registerLimiter)
+
+	do := func(email string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", jsonBody(t, map[string]string{
+			"email": email, "full_name": "Test", "password": "securepass",
+		}))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "10.0.0.2:1234"
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	first := do("a@example.com")
+	require.NotEqual(t, http.StatusTooManyRequests, first.Code, "first request should not be rate limited")
+
+	second := do("b@example.com")
+	assert.Equal(t, http.StatusTooManyRequests, second.Code)
+	assert.NotEmpty(t, second.Header().Get("Retry-After"))
 }
 
 // --- Register ---
