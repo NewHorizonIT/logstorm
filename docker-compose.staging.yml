@@ -35,7 +35,7 @@ services:
       - staging_clickhouse_data:/var/lib/clickhouse
       - ./deploy/docker/clickhouse/init:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep -q ok"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping"]
       interval: 5s
       timeout: 5s
       retries: 10
