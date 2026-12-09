@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 
 	"time"
@@ -28,7 +29,7 @@ import (
 )
 
 var Module = fx.Module("bootstrap",
-	fx.Supply(config.LoaderOptions{ConfigFile: "configs/config.yaml"}),
+	fx.Provide(provideConfigFile),
 	fx.Invoke(runMigrations),
 	fx.Provide(
 		config.Load,
@@ -51,6 +52,15 @@ var Module = fx.Module("bootstrap",
 	),
 	fx.Invoke(startServer),
 )
+
+// -- Config file -------------------------------------------------------------
+
+func provideConfigFile() config.LoaderOptions {
+	if cf := os.Getenv("APP_CONFIG_FILE"); cf != "" {
+		return config.LoaderOptions{ConfigFile: cf}
+	}
+	return config.LoaderOptions{ConfigFile: "configs/config.yaml"}
+}
 
 // -- Migration ---------------------------------------------------------------
 

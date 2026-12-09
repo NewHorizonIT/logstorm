@@ -1,0 +1,83 @@
+app:
+  name: logstorm
+  environment: staging
+
+server:
+  protocol: http
+  host: 0.0.0.0
+  port: 8080
+  base_path: /api/v1
+  trusted_proxies: []
+
+database:
+  driver: postgres
+  host: staging-postgres
+  port: 5432
+  username: postgres
+  password: staging_secret
+  name: logstorm_staging
+  tls_enabled: false
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
+  max_idle_time: 10m
+  health_check_period: 1m
+
+clickhouse:
+  protocol: http
+  host: staging-clickhouse
+  http_port: 8123
+  native_port: 9000
+  username: default
+  password: staging_secret
+  database: analytics_staging
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
+
+logging:
+  level: info
+  format: json
+  output: stdout
+  environment: staging
+  console_enabled: true
+  file_enabled: false
+  file_path: logs/app.log
+  rotation_enabled: false
+  rotation_max_size: 100
+  rotation_max_age: 30
+  rotation_max_backups: 7
+  compression_enabled: false
+
+auth:
+  jwt_secret: "staging-jwt-secret-must-be-32-chars!"
+  access_token_ttl: 15m
+  refresh_token_ttl: 168h
+
+cors:
+  allowed_origins:
+    - http://localhost:3000
+  allowed_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+  allowed_headers:
+    - Authorization
+    - Content-Type
+
+redpanda:
+  brokers:
+    - staging-redpanda:9092
+  topic: logstorm.logs
+  group_id: logstorm.processor
+  dlq_topic: logstorm.logs.dlq
+  livetail_group_id: logstorm.livetail
+
+# Rate limiting disabled so k6 measures raw DB/app throughput, not the limiter ceiling.
+rate_limit:
+  enabled: false
+
+project:
+  log_cleanup_interval: 1h

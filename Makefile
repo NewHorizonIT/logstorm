@@ -1,5 +1,7 @@
 include .env
-.PHONY: up down restart build run test sqlc lint
+.PHONY: up down restart build run test sqlc lint \
+        staging-up staging-down staging-logs \
+        staging-k6-smoke staging-k6-load staging-k6-stress staging-test
 
 MIGRATION_DIR ?= app/api/migrations
 CH_MIGRATION_DIR ?= app/api/migrations/clickhouse
@@ -70,3 +72,32 @@ lint:
 run-fe:
 	@echo "Running Frontend..."
 	cd app/web && npm run dev
+
+# =============================================================================
+# Staging / k6 load test
+# =============================================================================
+# Spin up a fully isolated staging stack (separate ports + volumes).
+# Teardown with -v removes all staging volumes so data doesn't leak between runs.
+
+staging-up:
+	@echo "Starting staging stack (this builds the API image)..."
+	docker-compose -f docker-compose.staging.yml up -d --build --wait
+
+staging-down:
+	@echo "Tearing down staging stack and removing volumes..."
+	docker-compose -f docker-compose.staging.yml down -v --remove-orphans
+
+staging-logs:
+	docker-compose -f docker-compose.staging.yml logs -f staging-api
+
+staging-k6-smoke:
+	k6 run -e BASE_URL=http://localhost:8090/api/v1 k6/scripts/smoke.js
+
+staging-k6-load:
+	k6 run -e BASE_URL=http://localhost:8090/api/v1 k6/scripts/journey.js
+
+staging-k6-stress:
+	k6 run -e BASE_URL=http://localhost:8090/api/v1 k6/scripts/ingestion-stress.js
+
+# Full cycle: spin up → load test → tear down.
+staging-test: staging-up staging-k6-load staging-down
