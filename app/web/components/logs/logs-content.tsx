@@ -148,8 +148,11 @@ export function LogsContent({ slug }: Props) {
     logs,
     total,
     loading: logsLoading,
+    loadingMore: logsLoadingMore,
     error: logsError,
     refresh,
+    loadMore,
+    hasMore,
   } = useLogs(project?.id ?? null, { level, service, text, timeRange });
 
   if (projectLoading) {
@@ -198,7 +201,8 @@ export function LogsContent({ slug }: Props) {
         </div>
         {!logsLoading && (
           <span className="text-text-muted text-xs">
-            {total.toLocaleString()} result{total !== 1 ? "s" : ""}
+            Showing {logs.length.toLocaleString()} of {total.toLocaleString()} result
+            {total !== 1 ? "s" : ""}
           </span>
         )}
       </div>
@@ -315,6 +319,26 @@ export function LogsContent({ slug }: Props) {
             </TableBody>
           )}
         </Table>
+        {hasMore && (
+          <div className="flex items-center justify-center py-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadMore}
+              disabled={logsLoadingMore}
+              className="gap-1.5"
+            >
+              {logsLoadingMore ? (
+                <>
+                  <ArrowClockwise size={13} className="animate-spin" />
+                  Loading…
+                </>
+              ) : (
+                "Load more"
+              )}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
