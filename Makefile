@@ -1,7 +1,7 @@
 include .env
 .PHONY: up down restart build run test sqlc lint \
         staging-up staging-down staging-logs \
-        staging-k6-smoke staging-k6-load staging-k6-stress staging-test
+        staging-k6-smoke staging-k6-load staging-k6-stress staging-k6-spike staging-test
 
 MIGRATION_DIR ?= app/api/migrations
 CH_MIGRATION_DIR ?= app/api/migrations/clickhouse
@@ -98,6 +98,9 @@ staging-k6-load:
 
 staging-k6-stress:
 	k6 run -e BASE_URL=http://localhost:8090/api/v1 k6/scripts/ingestion-stress.js
+
+staging-k6-spike:
+	k6 run -e BASE_URL=http://localhost:8090/api/v1 k6/scripts/spike.js
 
 # Full cycle: spin up → load test → tear down.
 staging-test: staging-up staging-k6-load staging-down

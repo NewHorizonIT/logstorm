@@ -1,0 +1,92 @@
+app:
+  name: logstorm
+  environment: development
+
+server:
+  protocol: http
+  host: 0.0.0.0
+  port: 8080
+  base_path: /api/v1
+  trusted_proxies: []
+
+database:
+  driver: postgres
+  host: postgres
+  port: 5432
+  username: postgres
+  password: secret
+  name: logstorm_db
+  tls_enabled: false
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
+  max_idle_time: 10m
+  health_check_period: 1m
+
+clickhouse:
+  protocol: http
+  host: clickhouse
+  http_port: 8123
+  native_port: 9000
+  username: default
+  password: secret
+  database: analytics
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
+
+logging:
+  level: info
+  format: json
+  output: stdout
+  environment: development
+  console_enabled: true
+  file_enabled: false
+  file_path: logs/app.log
+  rotation_enabled: false
+  rotation_max_size: 100
+  rotation_max_age: 30
+  rotation_max_backups: 7
+  compression_enabled: false
+
+auth:
+  jwt_secret: "change-me-to-a-secure-32-char-secret!"
+  access_token_ttl: 15m
+  refresh_token_ttl: 168h
+
+cors:
+  allowed_origins:
+    - http://localhost:3000
+  allowed_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+  allowed_headers:
+    - Authorization
+    - Content-Type
+
+redpanda:
+  brokers:
+    - redpanda:9092
+  topic: logstorm.logs
+  group_id: logstorm.processor
+  dlq_topic: logstorm.logs.dlq
+  livetail_group_id: logstorm.livetail
+
+rate_limit:
+  enabled: true
+  ingestion:
+    requests_per_second: 100
+    request_burst: 200
+    events_per_second: 5000
+    event_burst: 10000
+  auth:
+    login_requests_per_minute: 10
+    login_burst: 10
+    register_requests_per_minute: 5
+    register_burst: 5
+
+project:
+  log_cleanup_interval: 1h
