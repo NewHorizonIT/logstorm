@@ -8,6 +8,24 @@ export default defineConfig([
 
   globalIgnores(["node_modules/**", ".next/**", "out/**", "build/**", "dist/**"]),
 
+  // k6 load-test scripts: declare k6 built-in globals so no-undef passes.
+  {
+    files: ["k6/**/*.js"],
+    languageOptions: {
+      globals: {
+        __ENV: "readonly",
+        __VU: "readonly",
+        __ITER: "readonly",
+        __EXECUTION_CONTEXT: "readonly",
+        console: "readonly",
+        open: "readonly",
+      },
+    },
+    rules: {
+      "no-console": "off",
+    },
+  },
+
   {
     rules: {
       /**
