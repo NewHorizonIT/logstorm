@@ -52,6 +52,11 @@ func Load(opts LoaderOptions) (*Config, error) {
 		return nil, fmt.Errorf("error validating config: %w", err)
 	}
 
+	// Environment-dependent rules (secrets required/forbidden, CORS wildcard)
+	if err := ValidateEnvironment(&config); err != nil {
+		return nil, fmt.Errorf("error validating config: %w", err)
+	}
+
 	// Normalize the config struct
 	Normalize(&config)
 

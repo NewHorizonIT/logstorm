@@ -28,6 +28,12 @@ func init() {
 // the router, the user-provider fake, and the auth-repo fake for test control.
 func newHandlerRouter(t *testing.T) (*gin.Engine, *fakeUserProvider, *fakeAuthRepo) {
 	t.Helper()
+	return newHandlerRouterForEnv(t, "development")
+}
+
+// newHandlerRouterForEnv is newHandlerRouter with a chosen app.environment.
+func newHandlerRouterForEnv(t *testing.T, env string) (*gin.Engine, *fakeUserProvider, *fakeAuthRepo) {
+	t.Helper()
 
 	userProv := &fakeUserProvider{}
 	authRepo := &fakeAuthRepo{}
@@ -37,7 +43,7 @@ func newHandlerRouter(t *testing.T) (*gin.Engine, *fakeUserProvider, *fakeAuthRe
 		RefreshTokenTTL: 7 * 24 * time.Hour,
 	})
 	authSvc := auth.NewAuthService(userProv, authRepo, tokenSvc)
-	cfg := &config.Config{App: config.AppConfig{Environment: "development"}}
+	cfg := &config.Config{App: config.AppConfig{Environment: env}}
 	handler := auth.NewAuthHandler(authSvc, tokenSvc, cfg)
 
 	noop := func(c *gin.Context) { c.Next() }
@@ -260,6 +266,42 @@ func TestHandler_Login_Success(t *testing.T) {
 	require.NotNil(t, cookie, "refresh_token cookie should be set")
 	assert.True(t, cookie.HttpOnly)
 	assert.NotEmpty(t, cookie.Value)
+}
+
+func TestHandler_Login_RefreshCookieSecureByEnvironment(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]bool{
+		"development": false,
+		"test":        true,
+		"staging":     true,
+		"production":  true,
+	}
+	for env, wantSecure := range cases {
+		t.Run(env, func(t *testing.T) {
+			t.Parallel()
+			r, userProv, authRepo := newHandlerRouterForEnv(t, env)
+
+			u := &user.User{ID: uuid.New(), PasswordHash: hashedPassword(t, "password123")}
+			userProv.getByEmailFn = func(_ context.Context, _ string) (*user.User, error) { return u, nil }
+			authRepo.createFn = func(_ context.Context, _ auth.CreateRefreshTokenParams) (*auth.RefreshToken, error) {
+				return &auth.RefreshToken{ID: uuid.New(), UserID: u.ID}, nil
+			}
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", jsonBody(t, map[string]string{
+				"email":    "user@example.com",
+				"password": "password123",
+			}))
+			req.Header.Set("Content-Type", "application/json")
+			r.ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			cookie := findCookie(w, "refresh_token")
+			require.NotNil(t, cookie)
+			assert.Equal(t, wantSecure, cookie.Secure)
+		})
+	}
 }
 
 func TestHandler_Login_InvalidCredentials(t *testing.T) {

@@ -14,7 +14,7 @@ database:
   host: staging-postgres
   port: 5432
   username: postgres
-  password: staging_secret
+  password: "" # ghi đè bởi env DATABASE_PASSWORD
   name: logstorm_staging
   tls_enabled: false
   max_open_conns: 25
@@ -29,7 +29,7 @@ clickhouse:
   http_port: 8123
   native_port: 9000
   username: default
-  password: staging_secret
+  password: "" # ghi đè bởi env CLICKHOUSE_PASSWORD
   database: analytics_staging
   max_open_conns: 25
   max_idle_conns: 10
@@ -50,7 +50,7 @@ logging:
   compression_enabled: false
 
 auth:
-  jwt_secret: "staging-jwt-secret-must-be-32-chars!"
+  jwt_secret: "" # ghi đè bởi env AUTH_JWT_SECRET (>= 32 ký tự)
   access_token_ttl: 15m
   refresh_token_ttl: 168h
 
