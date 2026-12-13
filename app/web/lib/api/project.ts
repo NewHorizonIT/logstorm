@@ -9,6 +9,7 @@ export interface ProjectResponse {
   environment: string;
   created_at: string;
   updated_at: string;
+  log_retention_days: number;
 }
 
 export function getProjectsApi() {

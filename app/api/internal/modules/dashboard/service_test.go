@@ -99,6 +99,28 @@ func TestDashboardService_DefaultTimeRange(t *testing.T) {
 	assert.WithinDuration(t, time.Now().UTC(), capturedTo, 5*time.Second, "to should be ~now")
 }
 
+// A range longer than log retention must still succeed: expired days simply have no data.
+func TestDashboardService_RangeBeyondRetention(t *testing.T) {
+	t.Parallel()
+
+	ownerID := uuid.New()
+	projectID := uuid.New()
+	repo := &fakeDashboardRepo{
+		getStatsFn: func(_ context.Context, _ uuid.UUID, _, _ time.Time) (*dashboard.LogStats, error) {
+			return &dashboard.LogStats{}, nil
+		},
+	}
+
+	now := time.Now().UTC()
+	from := now.Add(-2 * project.LogRetentionDays * 24 * time.Hour)
+
+	_, err := newSvc(repo, stubProjectRepo(ownerID, projectID)).GetStats(
+		context.Background(), ownerID, projectID, from, now,
+	)
+
+	require.NoError(t, err)
+}
+
 func TestDashboardService_RepoError(t *testing.T) {
 	t.Parallel()
 
