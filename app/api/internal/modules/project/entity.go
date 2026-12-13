@@ -6,6 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const LogRetentionDays = 30
+
 type Project struct {
 	ID          uuid.UUID
 	OwnerID     uuid.UUID

@@ -163,6 +163,13 @@ function ProjectSettingsForm({ project }: { project: ProjectResponse }) {
             <p className="text-text-muted text-sm">{formatDate(project.created_at)}</p>
           </div>
 
+          <div className="space-y-1.5">
+            <Label>Log retention</Label>
+            <p className="text-text-muted text-sm">
+              Logs are retained for {project.log_retention_days} days
+            </p>
+          </div>
+
           {saveError && (
             <p className="border-status-danger/30 bg-status-danger-bg text-status-danger border px-3 py-2 text-xs">
               {saveError}

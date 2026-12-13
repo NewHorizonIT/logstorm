@@ -213,6 +213,8 @@ func TestHandler_Get_Success(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	data := parseData(t, w)
 	assert.Equal(t, proj.ID.String(), data["id"])
+	// JSON numbers decode as float64.
+	assert.Equal(t, float64(project.LogRetentionDays), data["log_retention_days"])
 }
 
 func TestHandler_Get_NotFound(t *testing.T) {

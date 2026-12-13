@@ -13,3 +13,8 @@ get {
 auth:bearer {
   token: {{accessToken}}
 }
+
+assert {
+  res.status: eq 200
+  res.body.data.log_retention_days: eq 30
+}

@@ -40,6 +40,8 @@ type projectResponse struct {
 	Environment string `json:"environment"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
+	// LogRetentionDays is read-only for v1 (global value, not stored per project).
+	LogRetentionDays int `json:"log_retention_days"`
 }
 
 func (h *ProjectHandler) Create(c *gin.Context) {
@@ -206,5 +208,7 @@ func toProjectResponse(p *Project) projectResponse {
 		Environment: p.Environment,
 		CreatedAt:   p.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:   p.UpdatedAt.Format(time.RFC3339),
+
+		LogRetentionDays: LogRetentionDays,
 	}
 }
