@@ -1,4 +1,7 @@
 include .env
+
+DB_URL := $(patsubst "%",%,$(DB_URL))
+CH_DB_URL := $(patsubst "%",%,$(CH_DB_URL))
 .PHONY: up down restart build run test sqlc lint \
         staging-up staging-down staging-logs \
         staging-k6-smoke staging-k6-load staging-k6-stress staging-k6-spike staging-test

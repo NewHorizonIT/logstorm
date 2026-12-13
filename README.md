@@ -90,6 +90,16 @@ Copy `.env.example` to `.env` and fill in the values before running `make up`.
 | `CLICKHOUSE_NATIVE_PORT` | ClickHouse native port (e.g. `9000`)                                             |
 | `CH_DB_URL`              | ClickHouse DSN used by the API (e.g. `clickhouse://user:pass@localhost:9000/db`) |
 | `REDPANDA_BROKERS`       | Kafka-compatible broker address (e.g. `localhost:9092`)                          |
+| `DB_URL`                 | PostgreSQL DSN used by `make migrate-*`                                          |
+| `AUTH_JWT_SECRET`        | JWT signing secret, at least 32 characters (required)                            |
+| `STAGING_*`              | Separate secrets for `make staging-up` (see `.env.example`)                      |
+
+Secrets are never stored in the committed `app/api/configs/*.yaml` files; the API reads them from
+`DATABASE_PASSWORD`, `CLICKHOUSE_PASSWORD` and `AUTH_JWT_SECRET` and refuses to start if a required one
+is missing. In `staging`/`production` it also rejects known placeholder values.
+
+> Changing `POSTGRES_PASSWORD` after the first `make up` does not change the password stored in the
+> database volume: run `ALTER USER` or `docker compose down -v` (deletes data).
 
 ## Quick Start
 

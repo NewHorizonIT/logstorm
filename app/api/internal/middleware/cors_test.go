@@ -147,3 +147,27 @@ func TestIsAllowedOrigin(t *testing.T) {
 		})
 	}
 }
+
+// A literal "*" in allowed_origins is not treated as a wildcard: an arbitrary
+// origin must never be reflected back with credentials allowed.
+func TestCORS_WildcardEntryDoesNotReflectArbitraryOrigin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	cfg := config.CORSConfig{
+		AllowedOrigins: []string{"*"},
+		AllowedMethods: []string{"GET"},
+		AllowedHeaders: []string{"Content-Type"},
+	}
+
+	router := gin.New()
+	router.Use(CORS(cfg))
+	router.GET("/health", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req.Header.Set("Origin", "https://evil.example.com")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Empty(t, w.Header().Get(AccessControlAllowOrigin))
+	assert.Empty(t, w.Header().Get(AccessControlAllowCredentials))
+}

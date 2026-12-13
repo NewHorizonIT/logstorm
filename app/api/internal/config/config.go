@@ -35,7 +35,7 @@ type DatabaseConfig struct {
 	Host              string        `mapstructure:"host" validate:"required"`
 	Port              int           `mapstructure:"port" validate:"required,min=1,max=65535"`
 	Username          string        `mapstructure:"username" validate:"required"`
-	Password          string        `mapstructure:"password"`
+	Password          string        `mapstructure:"password" validate:"required"`
 	Name              string        `mapstructure:"name" validate:"required"`
 	TLSEnabled        bool          `mapstructure:"tls_enabled"`
 	MaxOpenConns      int           `mapstructure:"max_open_conns" validate:"gte=1"`

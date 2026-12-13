@@ -6,7 +6,7 @@ services:
     container_name: staging-postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: staging_secret
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?set STAGING_POSTGRES_PASSWORD in .env}
       POSTGRES_DB: logstorm_staging
     ports:
       - "5433:5432"
@@ -27,7 +27,7 @@ services:
     environment:
       CLICKHOUSE_DB: analytics_staging
       CLICKHOUSE_USER: default
-      CLICKHOUSE_PASSWORD: staging_secret
+      CLICKHOUSE_PASSWORD: ${STAGING_CLICKHOUSE_PASSWORD:?set STAGING_CLICKHOUSE_PASSWORD in .env}
     ports:
       - "8124:8123"
       - "9001:9000"
@@ -76,6 +76,9 @@ services:
     container_name: staging-api
     environment:
       APP_CONFIG_FILE: configs/config.staging.yaml
+      DATABASE_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?set STAGING_POSTGRES_PASSWORD in .env}
+      CLICKHOUSE_PASSWORD: ${STAGING_CLICKHOUSE_PASSWORD:?set STAGING_CLICKHOUSE_PASSWORD in .env}
+      AUTH_JWT_SECRET: ${STAGING_AUTH_JWT_SECRET:?set STAGING_AUTH_JWT_SECRET in .env}
     ports:
       - "8090:8080"
     depends_on:

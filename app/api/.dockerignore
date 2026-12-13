@@ -1,0 +1,15 @@
+# Local config may hold real secrets (git-ignored); images get secrets from env only.
+configs/config.yaml
+configs/config_test.yaml
+configs/config_minimal.yaml
+configs/config_invalid.yaml
+
+# Never ship env files
+.env
+.env.*
+
+# Build artifacts and local state
+bin/
+logs/
+*.log
+coverage.out
