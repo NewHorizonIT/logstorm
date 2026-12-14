@@ -25,3 +25,7 @@ client.Error("payment failed", sdkgo.F("order_id", "ord_456"))
 ```
 
 The SDK buffers events and flushes in batches (default: 50 events every 500ms). Logs are dropped instead of blocking the caller when the buffer is full.
+
+## License
+
+[MIT](./LICENSE)
