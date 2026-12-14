@@ -67,6 +67,16 @@ func (p *RedpandaProducer) Publish(ctx context.Context, event *LogEvent) error {
 	return nil
 }
 
+// CheckTopics verifies via one metadata request that the log topic and the
+// DLQ topic exist and every partition has a leader. Used by readiness.
+func (p *RedpandaProducer) CheckTopics(ctx context.Context) error {
+	md, err := kadm.NewClient(p.client).Metadata(ctx, p.topic, p.dlqTopic)
+	if err != nil {
+		return fmt.Errorf("redpanda metadata: %w", err)
+	}
+	return EvaluateTopics(md.Topics, p.topic, p.dlqTopic)
+}
+
 func (p *RedpandaProducer) Close() {
 	if err := p.client.Flush(context.Background()); err != nil {
 		p.log.Error().Err(err).Msg("redpanda producer flush on close failed")

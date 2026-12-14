@@ -33,6 +33,10 @@ func Load(opts LoaderOptions) (*Config, error) {
 	v.SetDefault("rate_limit.ingestion.request_burst", 200)
 	v.SetDefault("rate_limit.ingestion.events_per_second", 5000)
 	v.SetDefault("rate_limit.ingestion.event_burst", 10000)
+	v.SetDefault("health.timeout", "2s")
+	v.SetDefault("health.fetch_error_threshold", 3)
+	v.SetDefault("health.stall_threshold", "30s")
+	v.SetDefault("health.startup_timeout", "20s")
 	if err := v.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("error reading config file: %w", err)
 	}

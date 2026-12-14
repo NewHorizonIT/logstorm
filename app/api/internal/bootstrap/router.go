@@ -35,6 +35,7 @@ func SetupRouter(
 	livetailHandler *livetail.Handler,
 	loginLimiter *ratelimit.AuthLoginLimiter,
 	registerLimiter *ratelimit.AuthRegisterLimiter,
+	healthHandler *health.Handler,
 ) (*gin.Engine, error) {
 	router := gin.New()
 
@@ -52,10 +53,12 @@ func SetupRouter(
 
 	api.Use(
 		middleware.Recovery(*log.Zerolog),
-		logger.RequestLogger(*log.Zerolog),
+		// Health probes run every few seconds; the readiness handler logs
+		// failures itself, so successful probes are not logged here.
+		logger.RequestLogger(*log.Zerolog, health.Paths(cfg.Server.BasePath)...),
 	)
 
-	health.RegisterRoutes(api)
+	health.RegisterRoutes(api, healthHandler)
 
 	authGroup := api.Group("")
 	auth.RegisterRoutes(

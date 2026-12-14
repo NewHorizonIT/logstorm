@@ -17,6 +17,7 @@ type ClickHouseClient interface {
 	Exec(ctx context.Context, query string, args ...interface{}) error
 	PrepareBatch(ctx context.Context, query string) (driver.Batch, error)
 	Ping() error
+	PingContext(ctx context.Context) error
 	HealthCheck() error
 	Close() error
 }
@@ -83,6 +84,11 @@ func (ch *ClickHouse) Close() error {
 func (ch *ClickHouse) Ping() error {
 	ctx, cancle := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancle()
+	return ch.Conn.Ping(ctx)
+}
+
+// PingContext pings ClickHouse honouring the caller's deadline.
+func (ch *ClickHouse) PingContext(ctx context.Context) error {
 	return ch.Conn.Ping(ctx)
 }
 

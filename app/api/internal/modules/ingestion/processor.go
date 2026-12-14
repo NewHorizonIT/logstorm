@@ -26,19 +26,28 @@ type LogProcessor struct {
 	ch       database.ClickHouseClient
 	dlq      DLQPublisher
 	log      zerolog.Logger
+	state    *ConsumerState
 }
 
 func NewLogProcessor(brokers []string, topic, groupID string, ch database.ClickHouseClient, dlq DLQPublisher, log zerolog.Logger) (*LogProcessor, error) {
-	client, err := kgo.NewClient(
+	state := NewConsumerState()
+	opts := append([]kgo.Opt{
 		kgo.SeedBrokers(brokers...),
 		kgo.ConsumerGroup(groupID),
 		kgo.ConsumeTopics(topic),
-	)
+	}, state.Hooks()...)
+
+	client, err := kgo.NewClient(opts...)
 	if err != nil {
 		return nil, fmt.Errorf("create processor consumer: %w", err)
 	}
 
-	return &LogProcessor{consumer: client, ch: ch, dlq: dlq, log: log}, nil
+	return &LogProcessor{consumer: client, ch: ch, dlq: dlq, log: log, state: state}, nil
+}
+
+// State exposes the consumer health state for readiness checks.
+func (p *LogProcessor) State() *ConsumerState {
+	return p.state
 }
 
 func (p *LogProcessor) Start(ctx context.Context) {
@@ -56,6 +65,7 @@ func (p *LogProcessor) Start(ctx context.Context) {
 			return
 		}
 
+		p.state.RecordFetches(fetches)
 		p.processFetches(ctx, fetches)
 	}
 }

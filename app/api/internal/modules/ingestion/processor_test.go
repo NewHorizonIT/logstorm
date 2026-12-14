@@ -69,9 +69,10 @@ func (f *fakeClickHouse) Query(ctx context.Context, query string, args ...interf
 func (f *fakeClickHouse) QueryRow(ctx context.Context, query string, args ...interface{}) driver.Row {
 	return nil
 }
-func (f *fakeClickHouse) Ping() error        { return nil }
-func (f *fakeClickHouse) HealthCheck() error { return nil }
-func (f *fakeClickHouse) Close() error       { return nil }
+func (f *fakeClickHouse) Ping() error                       { return nil }
+func (f *fakeClickHouse) PingContext(context.Context) error { return nil }
+func (f *fakeClickHouse) HealthCheck() error                { return nil }
+func (f *fakeClickHouse) Close() error                      { return nil }
 
 var _ database.ClickHouseClient = (*fakeClickHouse)(nil)
 

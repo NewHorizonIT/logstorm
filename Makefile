@@ -24,9 +24,11 @@ sqlc:
 	@echo "Generating sqlc code..."
 	cd app/api && sqlc generate
 
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
 build:
-	@echo "Building the Go application..."
-	cd app/api && go build -o bin/logstorm ./cmd/server
+	@echo "Building the Go application (version $(VERSION))..."
+	cd app/api && go build -ldflags "-X github.com/logstorm/api/internal/config.Version=$(VERSION)" -o bin/logstorm ./cmd/server
 	@echo "Build completed successfully."
 
 run: build

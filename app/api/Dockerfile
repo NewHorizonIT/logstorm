@@ -6,7 +6,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o logstorm ./cmd/server
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags "-X github.com/logstorm/api/internal/config.Version=${VERSION}" \
+    -o logstorm ./cmd/server
 
 # Runtime stage
 FROM alpine:3.21

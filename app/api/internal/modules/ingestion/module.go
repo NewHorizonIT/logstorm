@@ -28,6 +28,7 @@ type publisherOut struct {
 	fx.Out
 	Publisher    Publisher
 	DLQPublisher DLQPublisher
+	Producer     *RedpandaProducer
 }
 
 func newPublisher(lc fx.Lifecycle, cfg config.RedpandaConfig, log *logger.Logger) (publisherOut, error) {
@@ -41,7 +42,7 @@ func newPublisher(lc fx.Lifecycle, cfg config.RedpandaConfig, log *logger.Logger
 			return nil
 		},
 	})
-	return publisherOut{Publisher: p, DLQPublisher: p}, nil
+	return publisherOut{Publisher: p, DLQPublisher: p, Producer: p}, nil
 }
 
 func newProcessor(cfg config.RedpandaConfig, ch database.ClickHouseClient, dlq DLQPublisher, log *logger.Logger) (*LogProcessor, error) {

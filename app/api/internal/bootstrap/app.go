@@ -48,6 +48,8 @@ var Module = fx.Module("bootstrap",
 		provideSDKEventLimiter,
 		provideAuthLoginLimiter,
 		provideAuthRegisterLimiter,
+		provideHealthHandler,
+		provideConsumerStates,
 		SetupRouter,
 	),
 	fx.Invoke(startServer),
@@ -268,15 +270,24 @@ func providePgPool(pg *database.Postgres) *pgxpool.Pool {
 }
 
 // -- HTTP server lifecycle ----------------------------------------------------
-
-func startServer(lc fx.Lifecycle, cfg *config.Config, log *logger.Logger, router *gin.Engine) {
+func startServer(lc fx.Lifecycle, cfg *config.Config, log *logger.Logger, router *gin.Engine, consumers consumerStates) {
 	addr := net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port))
 	srv := &http.Server{Addr: addr, Handler: router}
+	waitCtx, cancelWait := context.WithCancel(context.Background())
 
 	lc.Append(fx.Hook{
 		OnStart: func(_ context.Context) error {
-			log.Zerolog.Info().Str("address", addr).Msg("server starting")
 			go func() {
+				start := time.Now()
+				pending := waitConsumersReady(waitCtx, cfg.Health.StartupTimeout, consumers)
+				if waitCtx.Err() != nil {
+					return // shutting down before we ever listened
+				}
+				if len(pending) > 0 {
+					log.Zerolog.Warn().Strs("consumers", pending).Dur("waited", time.Since(start)).
+						Msg("consumers not assigned before startup timeout; starting server anyway")
+				}
+				log.Zerolog.Info().Str("address", addr).Dur("waited", time.Since(start)).Msg("server starting")
 				if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 					log.Zerolog.Error().Err(err).Msg("server error")
 				}
@@ -285,6 +296,7 @@ func startServer(lc fx.Lifecycle, cfg *config.Config, log *logger.Logger, router
 		},
 		OnStop: func(ctx context.Context) error {
 			log.Zerolog.Info().Msg("server stopping")
+			cancelWait()
 			return srv.Shutdown(ctx)
 		},
 	})
