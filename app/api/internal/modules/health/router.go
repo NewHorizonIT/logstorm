@@ -1,20 +1,26 @@
 package health
 
-import (
-	"net/http"
+import "github.com/gin-gonic/gin"
 
-	"github.com/gin-gonic/gin"
+const (
+	pathHealth = "/health"
+	pathLive   = "/health/live"
+	pathReady  = "/health/ready"
 )
 
-func RegisterRoutes(router *gin.RouterGroup) {
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(
-			http.StatusOK,
-			gin.H{
-				"status":  "ok",
-				"service": "LogStorm API",
-				"version": "1.0.0",
-			},
-		)
-	})
+// RegisterRoutes mounts:
+//
+//	GET /health        — alias of /health/live (kept for backward compatibility)
+//	GET /health/live   — liveness, no dependency checks
+//	GET /health/ready  — readiness, checks all dependencies
+func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
+	router.GET(pathHealth, h.Live)
+	router.GET(pathLive, h.Live)
+	router.GET(pathReady, h.Ready)
+}
+
+// Paths returns the full route paths of the health endpoints under basePath,
+// e.g. for excluding them from request logging.
+func Paths(basePath string) []string {
+	return []string{basePath + pathHealth, basePath + pathLive, basePath + pathReady}
 }

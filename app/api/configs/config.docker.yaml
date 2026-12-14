@@ -90,3 +90,10 @@ rate_limit:
 
 project:
   log_cleanup_interval: 1h
+
+# Readiness endpoint (/health/ready) and startup gating.
+health:
+  timeout: 2s
+  fetch_error_threshold: 3
+  stall_threshold: 30s
+  startup_timeout: 20s

@@ -8,7 +8,15 @@ import (
 	"github.com/rs/zerolog"
 )
 
-func RequestLogger(appLogger zerolog.Logger) gin.HandlerFunc {
+// RequestLogger logs every completed request except those whose route
+// (c.FullPath(), e.g. "/api/v1/health/ready") is in skipPaths. Skipped requests
+// still get a request ID and a context logger.
+func RequestLogger(appLogger zerolog.Logger, skipPaths ...string) gin.HandlerFunc {
+	skip := make(map[string]struct{}, len(skipPaths))
+	for _, p := range skipPaths {
+		skip[p] = struct{}{}
+	}
+
 	return func(c *gin.Context) {
 		start := time.Now()
 
@@ -39,6 +47,10 @@ func RequestLogger(appLogger zerolog.Logger) gin.HandlerFunc {
 		c.Request = c.Request.WithContext(ctx)
 
 		c.Next()
+
+		if _, ok := skip[c.FullPath()]; ok {
+			return
+		}
 
 		duration := time.Since(start)
 

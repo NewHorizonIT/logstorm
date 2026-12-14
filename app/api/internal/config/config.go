@@ -14,6 +14,19 @@ type Config struct {
 	Redpanda   RedpandaConfig   `mapstructure:"redpanda" validate:"required"`
 	RateLimit  RateLimitConfig  `mapstructure:"rate_limit"`
 	Project    ProjectConfig    `mapstructure:"project"`
+	Health     HealthConfig     `mapstructure:"health"`
+}
+
+// HealthConfig tunes the readiness endpoint and startup gating.
+type HealthConfig struct {
+	// Timeout is the hard per-request deadline for /health/ready.
+	Timeout time.Duration `mapstructure:"timeout" validate:"gt=0"`
+	// FetchErrorThreshold: consecutive consumer fetch errors before a consumer is unhealthy.
+	FetchErrorThreshold int `mapstructure:"fetch_error_threshold" validate:"gte=1"`
+	// StallThreshold: a consumer poll loop idle longer than this is unhealthy.
+	StallThreshold time.Duration `mapstructure:"stall_threshold" validate:"gt=0"`
+	// StartupTimeout: max wait for consumers to get partitions before the HTTP server listens.
+	StartupTimeout time.Duration `mapstructure:"startup_timeout" validate:"gte=0"`
 }
 
 type AppConfig struct {

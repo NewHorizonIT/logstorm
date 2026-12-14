@@ -69,6 +69,8 @@ services:
     build:
       context: ./app/api
       dockerfile: Dockerfile
+      args:
+        VERSION: ${APP_VERSION:-dev}
     container_name: logstorm-api
     restart: unless-stopped
     environment:
@@ -90,7 +92,7 @@ services:
       redpanda:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/health > /dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/health/ready > /dev/null"]
       interval: 5s
       timeout: 5s
       retries: 20
