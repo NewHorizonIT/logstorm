@@ -174,3 +174,7 @@ docs/             Architecture decisions, product requirements, load test report
 deploy/           Docker init scripts
 k6/               Load test scripts
 ```
+
+## License
+
+[MIT](./LICENSE)
