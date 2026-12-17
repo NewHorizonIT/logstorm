@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	sdkgo "github.com/NewHorizonIT/logstorm-sdk-go"
+	sdkgo "github.com/NewHorizonIT/logstorm/packages/sdk-go"
 )
 
 func main() {

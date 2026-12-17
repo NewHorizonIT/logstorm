@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	sdkgo "github.com/NewHorizonIT/logstorm-sdk-go"
+	sdkgo "github.com/NewHorizonIT/logstorm/packages/sdk-go"
 )
 
 // receivedBatch mirrors the JSON sent by the SDK.

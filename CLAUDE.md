@@ -11,7 +11,7 @@ LogStorm is a developer-first observability platform for log management. Users r
 ```
 app/api/          - Go REST API (Gin, PostgreSQL + ClickHouse)
 app/web/          - Next.js 16.2 frontend (React 19, Tailwind v4, shadcn/ui)
-packages/sdk-go/  - Go SDK for log ingestion (module: github.com/NewHorizonIT/logstorm-sdk-go)
+packages/sdk-go/  - Go SDK for log ingestion (module: github.com/NewHorizonIT/logstorm/packages/sdk-go)
 docs/decisions/   - Architectural decision records
 docs/product/     - Product requirements
 deploy/           - Docker init scripts

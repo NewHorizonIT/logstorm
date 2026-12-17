@@ -5,13 +5,13 @@ Go SDK for ingesting logs into LogStorm.
 ## Installation
 
 ```bash
-go get github.com/NewHorizonIT/logstorm-sdk-go
+go get github.com/NewHorizonIT/logstorm/packages/sdk-go
 ```
 
 ## Usage
 
 ```go
-import sdkgo "github.com/NewHorizonIT/logstorm-sdk-go"
+import sdkgo "github.com/NewHorizonIT/logstorm/packages/sdk-go"
 
 client, err := sdkgo.New("lsk_your_api_key",
     sdkgo.WithEndpoint("http://localhost:8080"),
