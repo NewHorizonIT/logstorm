@@ -1,0 +1,32 @@
+meta {
+  name: Ingest Log - Timestamp Too Old
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/logs
+  body: json
+  auth: none
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
+
+body:json {
+  {
+    "level": "info",
+    "message": "Backfilled log older than the retention period",
+    "service": "auth-service",
+    "timestamp": "2020-01-01T00:00:00Z"
+  }
+}
+
+tests {
+  test("rejects timestamp older than retention with 422", function() {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().code).to.equal("VALIDATION_ERROR");
+    expect(res.getBody().message).to.contain("older than the retention period");
+  });
+}

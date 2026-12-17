@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,6 +193,46 @@ func TestIngest_ErrorResponse_HasCodeAndMessage(t *testing.T) {
 	assert.NotEmpty(t, resp["message"])
 }
 
+func postLog(t *testing.T, r *gin.Engine, body map[string]any) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs", jsonBody(t, body))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	return w, resp
+}
+
+func TestIngest_TimestampTooOld_Returns422(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, true)
+
+	w, resp := postLog(t, r, map[string]any{
+		"level":     "info",
+		"message":   "msg",
+		"timestamp": time.Now().UTC().AddDate(0, 0, -31),
+	})
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "VALIDATION_ERROR", resp["code"])
+	assert.Contains(t, resp["message"], "timestamp is older than the retention period (30 days)")
+}
+
+func TestIngest_TimestampTooFarFuture_Returns422(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, true)
+
+	w, resp := postLog(t, r, map[string]any{
+		"level":     "info",
+		"message":   "msg",
+		"timestamp": time.Now().UTC().Add(20 * time.Minute),
+	})
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "VALIDATION_ERROR", resp["code"])
+	assert.Contains(t, resp["message"], "timestamp is more than 15m in the future")
+}
+
 // --- BatchIngest tests ---
 
 func batchBody(t *testing.T, events []map[string]any) *bytes.Buffer {
@@ -260,6 +301,46 @@ func TestBatchIngest_EventValidationError_Returns422WithIndex(t *testing.T) {
 	var resp map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Contains(t, resp["message"], "event[1]")
+}
+
+func batchWithStaleEventAtIndex1() []map[string]any {
+	stale := validEvent()
+	stale["timestamp"] = time.Now().UTC().AddDate(0, 0, -31)
+	return []map[string]any{validEvent(), stale, validEvent()}
+}
+
+func TestBatchIngest_OneTimestampOutOfRange_Returns422WithIndex(t *testing.T) {
+	r := newHandlerRouter(t, &fakePublisher{}, true)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, batchWithStaleEventAtIndex1()))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "VALIDATION_ERROR", resp["code"])
+	assert.True(t, strings.HasPrefix(resp["message"].(string), "event[1]: "),
+		"message %q should start with event[1]: ", resp["message"])
+}
+
+func TestBatchIngest_OneTimestampOutOfRange_PublishesNothing(t *testing.T) {
+	published := false
+	pub := &fakePublisher{
+		publishBatchFn: func(_ context.Context, _ []*ingestion.LogEvent) error {
+			published = true
+			return nil
+		},
+	}
+	r := newHandlerRouter(t, pub, true)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/logs/batch", batchBody(t, batchWithStaleEventAtIndex1()))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.False(t, published, "PublishBatch must not be called when any event is rejected")
 }
 
 func TestBatchIngest_PublishError_Returns500(t *testing.T) {

@@ -1,12 +1,14 @@
 package ingestion_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/logstorm/api/internal/modules/ingestion"
+	"github.com/logstorm/api/internal/modules/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -100,11 +102,62 @@ func TestToLogEvent_ExplicitEnvironment(t *testing.T) {
 }
 
 func TestToLogEvent_TimestampFromInput(t *testing.T) {
-	ts := time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)
+	ts := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	input := &ingestion.IngestLogInput{Level: "info", Message: "msg", Timestamp: &ts}
 	event, err := input.ToLogEvent(uuid.New(), "sdk")
 	require.NoError(t, err)
 	assert.Equal(t, ts, event.Timestamp)
+}
+
+func TestToLogEvent_TimestampBounds(t *testing.T) {
+	day := 24 * time.Hour
+	cases := []struct {
+		name    string
+		offset  time.Duration
+		wantErr bool
+	}{
+		{"older_than_retention", -31 * day, true},
+		{"within_retention", -29 * day, false},
+		{"beyond_future_skew", 20 * time.Minute, true},
+		{"within_future_skew", 14 * time.Minute, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := time.Now().UTC().Add(tc.offset)
+			input := &ingestion.IngestLogInput{Level: "info", Message: "msg", Timestamp: &ts}
+
+			event, err := input.ToLogEvent(uuid.New(), "sdk")
+
+			if tc.wantErr {
+				assert.ErrorIs(t, err, ingestion.ErrValidation)
+				assert.Nil(t, event)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, ts, event.Timestamp)
+		})
+	}
+}
+
+func TestToLogEvent_TimestampTooOld_MessageNamesRetention(t *testing.T) {
+	ts := time.Now().UTC().AddDate(0, 0, -31)
+	input := &ingestion.IngestLogInput{Level: "info", Message: "msg", Timestamp: &ts}
+
+	_, err := input.ToLogEvent(uuid.New(), "sdk")
+
+	require.Error(t, err)
+	want := fmt.Sprintf("timestamp is older than the retention period (%d days)", project.LogRetentionDays)
+	assert.Contains(t, err.Error(), want)
+}
+
+func TestToLogEvent_TimestampTooFarFuture_MessageNamesBound(t *testing.T) {
+	ts := time.Now().UTC().Add(20 * time.Minute)
+	input := &ingestion.IngestLogInput{Level: "info", Message: "msg", Timestamp: &ts}
+
+	_, err := input.ToLogEvent(uuid.New(), "sdk")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "timestamp is more than 15m in the future")
 }
 
 func TestToLogEvent_NilTimestampDefaultsToNow(t *testing.T) {
