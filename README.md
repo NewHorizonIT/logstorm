@@ -36,14 +36,14 @@ LogStorm helps developers collect, search, and monitor application logs in real 
 
 ## Tech Stack
 
-| Layer         | Technology                                       |
-| ------------- | ------------------------------------------------ |
-| API           | Go 1.26, Gin, Uber fx                            |
-| Frontend      | Next.js 16, React 19, Tailwind CSS v4, shadcn/ui |
-| Log Storage   | ClickHouse 24.8                                  |
-| User Data     | PostgreSQL 16                                    |
-| Message Queue | Redpanda (Kafka-compatible)                      |
-| SDK           | Go (`github.com/NewHorizonIT/logstorm-sdk-go`)   |
+| Layer         | Technology                                              |
+| ------------- | ------------------------------------------------------- |
+| API           | Go 1.26, Gin, Uber fx                                   |
+| Frontend      | Next.js 16, React 19, Tailwind CSS v4, shadcn/ui        |
+| Log Storage   | ClickHouse 24.8                                         |
+| User Data     | PostgreSQL 16                                           |
+| Message Queue | Redpanda (Kafka-compatible)                             |
+| SDK           | Go (`github.com/NewHorizonIT/logstorm/packages/sdk-go`) |
 
 ## Architecture
 
