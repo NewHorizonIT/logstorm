@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/logstorm/api/internal/modules/project"
 )
 
 var (
@@ -21,7 +23,13 @@ var (
 	}
 )
 
-const maxMessageSize = 10 * 1024 * 1024 // 10MB
+const (
+	maxMessageSize = 10 * 1024 * 1024 // 10MB
+
+	// maxFutureSkew is how far ahead of server time a client timestamp may be.
+	// It tolerates ordinary clock skew but rejects timezone bugs (smallest offset is 30m).
+	maxFutureSkew = 15 * time.Minute
+)
 
 type LogEvent struct {
 	ID          uuid.UUID
@@ -65,9 +73,18 @@ func (input *IngestLogInput) ToLogEvent(projectID uuid.UUID, source string) (*Lo
 		return nil, fmt.Errorf("%w: message exceeds maximum size of 10MB", ErrValidation)
 	}
 
-	ts := time.Now().UTC()
+	now := time.Now().UTC()
+	ts := now
 	if input.Timestamp != nil {
 		ts = input.Timestamp.UTC()
+		if ts.Before(now.AddDate(0, 0, -project.LogRetentionDays)) {
+			return nil, fmt.Errorf("%w: timestamp is older than the retention period (%d days)",
+				ErrValidation, project.LogRetentionDays)
+		}
+		if ts.After(now.Add(maxFutureSkew)) {
+			return nil, fmt.Errorf("%w: timestamp is more than %dm in the future",
+				ErrValidation, int(maxFutureSkew.Minutes()))
+		}
 	}
 
 	env := input.Environment

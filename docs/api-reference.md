@@ -47,6 +47,32 @@ Returned by all `/projects` endpoints (inside `data`).
 `log_retention_days` is read-only. In v1 it is a global value (logs older than 30 days are
 dropped by a ClickHouse TTL); it is not configurable per project yet.
 
+## Log timestamps
+
+`POST /logs` and `POST /logs/batch` accept an optional `timestamp` (RFC 3339) per event. If it is
+omitted, the server time is used. When it is set, it must fall inside this window, measured
+against server time (both bounds inclusive):
+
+```
+now - 30 days  <=  timestamp  <=  now + 15 minutes
+```
+
+The lower bound is the [retention period](#log-retention): an older log would be deleted
+almost immediately, so it is rejected instead of silently lost. A log just inside the window
+is accepted but still expires when it reaches 30 days. The upper bound tolerates normal clock
+skew and rejects misconfigured clocks and timezone bugs. Timestamps are never clamped.
+
+An out-of-range timestamp returns `422`:
+
+```json
+{ "code": "VALIDATION_ERROR", "message": "validation error: timestamp is older than the retention period (30 days)" }
+{ "code": "VALIDATION_ERROR", "message": "validation error: timestamp is more than 15m in the future" }
+```
+
+A batch is all-or-nothing: if any event is invalid, the whole batch is rejected, nothing is
+stored, and the message names the first bad event, e.g.
+`event[3]: validation error: timestamp is older than the retention period (30 days)`.
+
 ## Log retention
 
 Logs are retained for **30 days**. Older data is dropped automatically by ClickHouse
