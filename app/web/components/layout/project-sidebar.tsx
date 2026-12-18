@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Broadcast,
   ChartBar,
+  Check,
   Lightning,
   List,
   Key,
@@ -16,7 +17,17 @@ import {
 } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { SidebarUserFooter } from "@/components/layout/sidebar-user-footer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useProjects } from "@/lib/hooks/use-projects";
 
 type NavItem = {
   icon: React.ComponentType<{ size?: number; className?: string }>;
@@ -53,6 +64,57 @@ function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       <item.icon size={17} />
       {!collapsed && <span>{item.label}</span>}
     </Link>
+  );
+}
+
+function ProjectSwitcher({ projectSlug }: { projectSlug: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { projects, loading, error } = useProjects();
+  const current = projects.find((p) => p.slug === projectSlug);
+
+  // Keep the user on the same sub-page (logs, live tail, ...) of the other project.
+  function switchTo(slug: string) {
+    const base = `/projects/${projectSlug}`;
+    const rest = pathname.startsWith(base) ? pathname.slice(base.length) : "";
+    router.push(`/projects/${slug}${rest}`);
+  }
+
+  return (
+    <div className="px-4 pb-3">
+      <DropdownMenu>
+        <DropdownMenuTrigger className="rounded-control border-border-input bg-surface hover:bg-surface-active data-popup-open:bg-surface-active flex w-full items-center justify-between border px-3 py-2 text-xs transition-colors">
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="text-text-subtle text-[10px]">Project</span>
+            <span className="text-text-primary truncate font-mono text-xs">
+              {current?.name ?? projectSlug}
+            </span>
+          </div>
+          <CaretUpDown size={12} className="text-text-muted shrink-0" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Switch project</DropdownMenuLabel>
+            {loading && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
+            {error && <DropdownMenuItem disabled>Could not load projects</DropdownMenuItem>}
+            {projects.map((p) => (
+              <DropdownMenuItem
+                key={p.id}
+                onClick={() => p.slug !== projectSlug && switchTo(p.slug)}
+              >
+                <span className="min-w-0 flex-1 truncate font-mono">{p.name}</span>
+                {p.slug === projectSlug && <Check className="text-accent-brand" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => router.push("/projects")}>
+            <SquaresFour />
+            All Projects
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -93,18 +155,7 @@ export function ProjectSidebar({ projectSlug }: ProjectSidebarProps) {
         </button>
       </div>
 
-      {/* Project switcher */}
-      {!collapsed && (
-        <div className="px-4 pb-3">
-          <button className="rounded-control border-border-input bg-surface hover:bg-surface-active flex w-full items-center justify-between border px-3 py-2 text-xs transition-colors">
-            <div className="flex flex-col items-start gap-0.5">
-              <span className="text-text-subtle text-[10px]">Project</span>
-              <span className="text-text-primary font-mono text-xs">{projectSlug}</span>
-            </div>
-            <CaretUpDown size={12} className="text-text-muted" />
-          </button>
-        </div>
-      )}
+      {!collapsed && <ProjectSwitcher projectSlug={projectSlug} />}
 
       {/* Project nav */}
       <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
@@ -127,21 +178,7 @@ export function ProjectSidebar({ projectSlug }: ProjectSidebarProps) {
         </Link>
       </nav>
 
-      {/* User footer */}
-      <div className="border-border-divider border-t px-3 py-4">
-        <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
-          <div className="rounded-pill bg-avatar text-text-primary flex size-7 shrink-0 items-center justify-center text-[11px] font-semibold">
-            YN
-          </div>
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="text-text-primary truncate text-xs font-medium">[YOUR NAME]</p>
-              <p className="text-text-subtle truncate text-[11px]">you@company.com</p>
-            </div>
-          )}
-          {!collapsed && <ThemeToggle />}
-        </div>
-      </div>
+      <SidebarUserFooter collapsed={collapsed} />
     </aside>
   );
 }
