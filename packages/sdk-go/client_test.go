@@ -3,8 +3,11 @@ package sdkgo_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,6 +217,135 @@ func TestClient_defaultServiceAndEnvironment(t *testing.T) {
 	}
 	if e.Environment != "staging" {
 		t.Errorf("environment: got %q, want %q", e.Environment, "staging")
+	}
+}
+
+// safeBatches records batches from concurrent HTTP handlers.
+type safeBatches struct {
+	mu      sync.Mutex
+	batches []receivedBatch
+}
+
+func (s *safeBatches) handler(t *testing.T) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var b receivedBatch
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		s.mu.Lock()
+		s.batches = append(s.batches, b)
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+func (s *safeBatches) snapshot() []receivedBatch {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]receivedBatch(nil), s.batches...)
+}
+
+func TestClient_shutdownDrainRespectsBatchSize(t *testing.T) {
+	var rec safeBatches
+	srv := httptest.NewServer(rec.handler(t))
+	defer srv.Close()
+
+	const batchSize, total = 10, 95
+	client := mustNew(t, "key",
+		sdkgo.WithEndpoint(srv.URL),
+		sdkgo.WithBatchSize(batchSize),
+		sdkgo.WithChannelSize(1000),
+		sdkgo.WithFlushInterval(time.Hour),
+	)
+	for i := 0; i < total; i++ {
+		client.Info("drain")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := client.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+
+	got := 0
+	for _, b := range rec.snapshot() {
+		if len(b.Events) > batchSize {
+			t.Errorf("request carried %d events, want at most %d", len(b.Events), batchSize)
+		}
+		got += len(b.Events)
+	}
+	if got != total {
+		t.Fatalf("expected %d events delivered, got %d", total, got)
+	}
+}
+
+func TestClient_shutdownTwiceDoesNotPanic(t *testing.T) {
+	client := mustNew(t, "key")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := client.Shutdown(ctx); err != nil {
+		t.Fatalf("first Shutdown: %v", err)
+	}
+	if err := client.Shutdown(ctx); err != nil {
+		t.Fatalf("second Shutdown: %v", err)
+	}
+}
+
+func TestClient_logAfterShutdownIsDiscarded(t *testing.T) {
+	var rec safeBatches
+	srv := httptest.NewServer(rec.handler(t))
+	defer srv.Close()
+
+	client := mustNew(t, "key", sdkgo.WithEndpoint(srv.URL), sdkgo.WithBatchSize(1))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := client.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+
+	client.Info("too late")
+	time.Sleep(100 * time.Millisecond)
+
+	if n := len(rec.snapshot()); n != 0 {
+		t.Fatalf("expected no requests after Shutdown, got %d", n)
+	}
+}
+
+func TestClient_shutdownTimeoutAbortsInFlightRequest(t *testing.T) {
+	release := make(chan struct{})
+	aborted := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The server only notices a closed connection once the body is read.
+		_, _ = io.Copy(io.Discard, r.Body)
+		select {
+		case <-r.Context().Done():
+			aborted <- struct{}{}
+		case <-release:
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	client := mustNew(t, "key",
+		sdkgo.WithEndpoint(srv.URL),
+		sdkgo.WithBatchSize(1),
+	)
+	client.Info("stuck")
+	client.Info("never sent")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	err := client.Shutdown(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Shutdown error: got %v, want context.DeadlineExceeded", err)
+	}
+	// The SDK's HTTP timeout is 10s, so the server only sees the request end
+	// this soon if Shutdown cancelled it.
+	select {
+	case <-aborted:
+	case <-time.After(time.Second):
+		t.Fatal("in-flight request was not cancelled after Shutdown timed out")
 	}
 }
 
