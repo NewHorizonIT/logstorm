@@ -32,7 +32,7 @@ type publisherOut struct {
 }
 
 func newPublisher(lc fx.Lifecycle, cfg config.RedpandaConfig, log *logger.Logger) (publisherOut, error) {
-	p, err := NewRedpandaProducer(cfg.Brokers, cfg.Topic, cfg.DLQTopic, *log.Zerolog)
+	p, err := NewRedpandaProducer(cfg.Brokers, cfg.Topic, cfg.DLQTopic, cfg.ProduceTimeout, *log.Zerolog)
 	if err != nil {
 		return publisherOut{}, err
 	}

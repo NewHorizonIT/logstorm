@@ -63,9 +63,7 @@ func (h *IngestionHandler) Ingest(c *gin.Context) {
 	}
 
 	if err := h.publisher.Publish(c.Request.Context(), event); err != nil {
-		log := logger.FromContext(c.Request.Context())
-		log.Error().Err(err).Msg("ingestion: publish failed")
-		response.InternalServerError(c)
+		respondPublishError(c, err, "ingestion: publish failed")
 		return
 	}
 
@@ -114,9 +112,7 @@ func (h *IngestionHandler) BatchIngest(c *gin.Context) {
 	}
 
 	if err := h.publisher.PublishBatch(c.Request.Context(), events); err != nil {
-		log := logger.FromContext(c.Request.Context())
-		log.Error().Err(err).Msg("ingestion: batch publish failed")
-		response.InternalServerError(c)
+		respondPublishError(c, err, "ingestion: batch publish failed")
 		return
 	}
 
@@ -125,4 +121,26 @@ func (h *IngestionHandler) BatchIngest(c *gin.Context) {
 		ids[i] = e.ID.String()
 	}
 	response.Accepted(c, gin.H{"count": len(events), "ids": ids})
+}
+
+const retryAfterUnavailableSeconds = "5"
+
+func respondPublishError(c *gin.Context, err error, msg string) {
+	log := logger.FromContext(c.Request.Context())
+
+	switch classifyProduceError(err) {
+	case failureCancelled:
+		log.Info().Err(err).Msg(msg + ": client cancelled")
+		c.Abort()
+	case failureUnavailable:
+		log.Warn().Err(err).Msg(msg)
+		c.Header("Retry-After", retryAfterUnavailableSeconds)
+		response.ServiceUnavailable(c, "INGEST_UNAVAILABLE", "log ingestion is temporarily unavailable, retry later")
+	case failureTooLarge:
+		log.Warn().Err(err).Msg(msg)
+		response.PayloadTooLarge(c, "PAYLOAD_TOO_LARGE", "a log event exceeds the maximum record size")
+	default:
+		log.Error().Err(err).Msg(msg)
+		response.InternalServerError(c)
+	}
 }

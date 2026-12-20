@@ -38,9 +38,10 @@ export function createAPIKey(token, projectId, name) {
   return JSON.parse(res.body)?.data?.key ?? null;
 }
 
-export function ingest(apiKey, payload) {
+export function ingest(apiKey, payload, tags = {}) {
   return http.post(`${BASE_URL}/logs`, JSON.stringify(payload), {
     headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+    tags,
   });
 }
 

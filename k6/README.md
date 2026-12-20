@@ -16,6 +16,7 @@ make staging-down    # Tear down and remove volumes
 | Smoke   | `make staging-k6-smoke`  | Validate happy path (1 VU)                  |
 | Journey | `make staging-k6-load`   | Simulate real traffic (20 VUs, 5 min)       |
 | Stress  | `make staging-k6-stress` | Find throughput ceiling (ramp to 200 req/s) |
+| Ingest  | `make staging-k6-ingest` | p95 of single `POST /logs` (200 req/s)      |
 | Spike   | `make staging-k6-spike`  | Sudden burst (1,000 req/s)                  |
 
 ## Results

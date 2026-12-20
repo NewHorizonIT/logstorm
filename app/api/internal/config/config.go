@@ -106,11 +106,12 @@ type CORSConfig struct {
 }
 
 type RedpandaConfig struct {
-	Brokers         []string `mapstructure:"brokers" validate:"required,min=1,dive,required"`
-	Topic           string   `mapstructure:"topic" validate:"required"`
-	GroupID         string   `mapstructure:"group_id" validate:"required"`
-	DLQTopic        string   `mapstructure:"dlq_topic" validate:"required"`
-	LiveTailGroupID string   `mapstructure:"livetail_group_id" validate:"required"`
+	Brokers         []string      `mapstructure:"brokers" validate:"required,min=1,dive,required"`
+	Topic           string        `mapstructure:"topic" validate:"required"`
+	GroupID         string        `mapstructure:"group_id" validate:"required"`
+	DLQTopic        string        `mapstructure:"dlq_topic" validate:"required"`
+	LiveTailGroupID string        `mapstructure:"livetail_group_id" validate:"required"`
+	ProduceTimeout  time.Duration `mapstructure:"produce_timeout" validate:"required,gt=0"`
 }
 
 type ProjectConfig struct {
@@ -118,7 +119,7 @@ type ProjectConfig struct {
 }
 
 type RateLimitConfig struct {
-	Enabled   bool                    `mapstructure:"enabled"`
+	Enabled   bool                     `mapstructure:"enabled"`
 	Ingestion RateLimitIngestionConfig `mapstructure:"ingestion"`
 	Auth      RateLimitAuthConfig      `mapstructure:"auth"`
 }
