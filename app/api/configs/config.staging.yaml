@@ -74,6 +74,7 @@ redpanda:
   group_id: logstorm.processor
   dlq_topic: logstorm.logs.dlq
   livetail_group_id: logstorm.livetail
+  produce_timeout: 3s
 
 # Rate limiting disabled so k6 measures raw DB/app throughput, not the limiter ceiling.
 rate_limit:

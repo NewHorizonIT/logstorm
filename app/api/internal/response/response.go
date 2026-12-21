@@ -65,6 +65,10 @@ func InternalServerError(c *gin.Context) {
 	Error(c, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "internal server error")
 }
 
+func PayloadTooLarge(c *gin.Context, code, message string) {
+	Error(c, http.StatusRequestEntityTooLarge, code, message)
+}
+
 func ServiceUnavailable(c *gin.Context, code, message string) {
 	Error(c, http.StatusServiceUnavailable, code, message)
 }
