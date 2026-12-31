@@ -306,7 +306,7 @@ func (p *LogProcessor) sendRows(ctx context.Context, rows []*batchItem) (rebuild
 	if err != nil {
 		return false, fmt.Errorf("prepare clickhouse batch: %w", err)
 	}
-	defer func() { _ = b.Close() }()
+	defer b.Close()
 
 	for _, it := range rows {
 		e := it.event
